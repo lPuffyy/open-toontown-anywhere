@@ -20,6 +20,8 @@ MESSAGE_FILE = os.path.join(DATA, "discord_status_message_id")
 DISTRICTS = ("Toon Valley", "Giggle Grove", "Silly Meadow")      # shown in this order, even at zero
 EVERY = 60                    # seconds between checks
 STALE_AFTER = 150             # seconds: an older status file means the game server is not running
+INVASIONS = os.path.join(DATA, "invasions")     # each district's current Cog invasion (toontown/suit/SuitInvasionManagerAI.py)
+INVASION_STALE = 180          # seconds: a district updates its file at least once a minute during an invasion
 BLUE = 0x2F86E8
 GREY = 0x808080
 
@@ -45,6 +47,29 @@ def read_status():
     return status
 
 
+def read_invasions():
+    """The Cog invasions going on now, one line per district, in the card's district order."""
+    now = time.time()
+    found = {}
+    try:
+        names = os.listdir(INVASIONS)
+    except OSError:
+        return []
+    for name in names:
+        if not name.endswith(".json"):
+            continue
+        try:
+            d = json.load(open(os.path.join(INVASIONS, name)))
+            if now - d["asOf"] > INVASION_STALE or (d["endsAt"] and d["endsAt"] < now):
+                continue            # out of date, or its time is up
+            cog = d["type"] + (" (Skelecog)" if d["skeleton"] else "")
+            found[d["district"]] = "%s: %s, %d/%d" % (d["district"], cog, d["total"] - d["remaining"], d["total"])
+        except (OSError, ValueError, KeyError, TypeError):
+            continue                # a file going away right now, or one this version doesn't understand
+    order = [n for n in DISTRICTS if n in found] + sorted(n for n in found if n not in DISTRICTS)
+    return [found[n] for n in order]
+
+
 def build(status):
     if status is None:
         return {"title": "Toontown: Anywhere", "description": "The game server is not running right now.", "color": GREY}
@@ -55,6 +80,9 @@ def build(status):
         if name not in DISTRICTS:
             fields.append({"name": name, "value": str(count), "inline": True})
     description = "**%d** toon%s playing now" % (total, "" if total == 1 else "s") if total else "No toons online right now"
+    invasions = read_invasions()
+    if invasions:
+        description += "\n\n**Cog invasions**\n" + "\n".join(invasions)
     return {"title": "Active toons", "description": description, "color": BLUE, "fields": fields,
             "footer": {"text": "Toontown: Anywhere"}}
 
