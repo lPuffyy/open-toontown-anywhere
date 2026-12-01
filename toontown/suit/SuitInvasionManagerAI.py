@@ -7,6 +7,7 @@ from toontown.battle import SuitBattleGlobals
 from toontown.suit import SuitDNA
 from toontown.toonbase import GameConfig
 from toontown.toonbase import ToontownGlobals
+from panda3d.core import ConfigVariableString
 
 class SuitInvasionManagerAI:
     """One Cog invasion at a time in this district. Summoned by a Toon, or started now and then by itself, like the live game's."""
@@ -25,6 +26,8 @@ class SuitInvasionManagerAI:
         self.total = 0
         self.nextUpdate = 0
         self.endsAt = 0.0
+        self.statusDir = ConfigVariableString('invasion-status-dir', '/ot/data/invasions').getValue() # folder for this district's invasion file (read by /api/invasions)
+        self.startedAt = 0 # when the current invasion began (0 = no invasion)
 
     def getInvadingCog(self):
         if self.cogType is None:
@@ -92,6 +95,7 @@ class SuitInvasionManagerAI:
         taskMgr.remove('suitInvasionTimeout')
         seconds = max(0.1, float(GameConfig.get('invasion_minutes', self.DurationMinutes))) * 60
         self.endsAt = time.time() + seconds
+        self.startedAt = int(time.time()) # timestamp when the invasion started
         taskMgr.doMethodLater(seconds, self.__timeout, 'suitInvasionTimeout')
         taskMgr.remove('suitInvasionTick')
         taskMgr.doMethodLater(60.0, self.__tick, 'suitInvasionTick')
@@ -139,6 +143,7 @@ class SuitInvasionManagerAI:
         taskMgr.remove('suitInvasionTimeout')
         taskMgr.remove('suitInvasionTick')
         self.endsAt = 0.0
+        self.startedAt = 0 # reset the timestamp after the invasion ends
         self.__broadcast(ToontownGlobals.SuitInvasionEnd)
         self.cogType = None
         self.skeleton = 0
@@ -175,3 +180,29 @@ class SuitInvasionManagerAI:
         stats = getattr(self.air, 'districtStats', None)
         if stats is not None:
             stats.b_setInvasion(self.cogType or '', self.skeleton, ToontownGlobals.packInvasionRemaining(max(0, self.numSuits), self.secondsLeft()))
+        self.__writeStatus()
+
+    def __statusFile(self):
+        """The path of this district's invasion file, e.g. Toon Valley -> /ot/data/invasions/Toon_Valley.json."""
+        district = ''.join(c if c.isalnum() else '_' for c in (getattr(self.air, 'districtName', '') or 'district'))
+        return os.path.join(self.statusDir, district + '.json')
+
+    def __writeStatus(self):
+        """Save this district's invasion to its file for /api/invasions (docker/auth_service.py). No invasion: no file."""
+        try:
+            path = self.__statusFile()
+            if not self.getInvading(): # no invasion: remove the file, so this district drops off the list
+                if os.path.exists(path):
+                    os.remove(path)
+                return
+            os.makedirs(self.statusDir, exist_ok=True)
+            attrs = SuitBattleGlobals.SuitAttributes.get(self.cogType)
+            data = {'district': self.air.districtName, 'asOf': int(time.time()), 'startTimestamp': self.startedAt,
+                    'cogType': self.cogType, 'type': attrs['name'].replace('\x03', '') if attrs else 'Cog',
+                    'skeleton': bool(self.skeleton), 'remaining': max(0, self.numSuits),
+                    'total': self.total, 'endsAt': int(self.endsAt)}
+            with open(path + '.tmp', 'w') as f:
+                json.dump(data, f)
+            os.replace(path + '.tmp', path)
+        except Exception:
+            self.notify.warning('could not write the invasion status file', exc_info=True)

@@ -87,6 +87,26 @@ def client_log(ip,text):
             f.write("%s %s %s%s"%(time.strftime("%Y-%m-%d %H:%M:%S",time.gmtime(now)),ip,line,chr(10)))
     except Exception: return False
     return True
+
+# ---- the public list of Cog invasions (/api/invasions)
+# Each district saves its current invasion to its own file in INVASIONS (see toontown/suit/SuitInvasionManagerAI.py).
+# invasions() reads those files and puts them together into one response.
+INVASIONS="/ot/data/invasions"
+INVASION_STALE=180      # seconds: a district updates its file at least once a minute during an invasion, so an older file is out of date
+def invasions():
+    """All current Cog invasions, one entry per district (no player data). A district with no invasion is not listed."""
+    now=time.time(); out={}
+    for f in sorted(os.listdir(INVASIONS)) if os.path.isdir(INVASIONS) else []:
+        if not f.endswith(".json"): continue
+        try: d=json.load(open(os.path.join(INVASIONS,f)))
+        except (OSError,ValueError): continue      # a file going away right now (the invasion just ended)
+        try:
+            if now-d["asOf"]>INVASION_STALE or (d["endsAt"] and d["endsAt"]<now): continue
+            out[d["district"]]={"asOf":d["asOf"],"progress":"%d/%d"%(d["total"]-d["remaining"],d["total"]),
+                "startTimestamp":d["startTimestamp"],"type":d["type"]+(" (Skelecog)" if d["skeleton"] else "")}
+        except (KeyError,TypeError): continue         # not a file this version understands
+    return {"invasions":out,"lastUpdated":int(now),"error":None}
+
 # ---- the moderator panel (/mod/): for accounts marked "admin" in users.json. The districts write who is playing to
 # MOD/online-<district>.json and carry out the commands left in MOD/cmd/ (toontown/ai/ModToolsAI.py).
 MOD="/ot/data/mod"; MOD_PAGE="/ot/mod.html"; MOD_LOG=os.path.join(MOD,"audit.log"); SESSION_HOURS=24*30
@@ -556,9 +576,11 @@ def push_auto_loop():
 class H(http.server.BaseHTTPRequestHandler):
     def reply(self,code,msg):
         self.send_response(code); self.end_headers(); self.wfile.write(msg.encode())
-    def reply_json(self,code,obj):
+    def reply_json(self,code,obj,cors=False):
         b=json.dumps(obj).encode(); self.send_response(code); self.send_header("Content-Type","application/json")
-        self.send_header("Cache-Control","no-store"); self.end_headers(); self.wfile.write(b)
+        self.send_header("Cache-Control","no-store")
+        if cors: self.send_header("Access-Control-Allow-Origin","*") # lets web pages on other sites read the answer (public routes only)
+        self.end_headers(); self.wfile.write(b)
     def mod_session(self):
         a=self.headers.get("Authorization","")
         return mod_user(a[7:]) if a.startswith("Bearer ") else None
@@ -594,6 +616,9 @@ class H(http.server.BaseHTTPRequestHandler):
             if not self.mod_session(): return self.reply_json(401,{"error":"Sign in again."})
             q=dict(x.split("=",1) for x in self.path.split("?",1)[-1].split("&") if "=" in x)
             return self.reply_json(200,mod_result(q.get("id","")))
+        if path=="/api/invasions":
+            try: return self.reply_json(200,invasions(),cors=True)
+            except Exception: return self.reply_json(503,{"invasions":{},"lastUpdated":int(time.time()),"error":"Invasions are not available right now."},cors=True)
         self.reply(404,"")
     def do_POST(self):
         n=int(self.headers.get("Content-Length","0")); raw=self.rfile.read(n); body=raw.decode("utf-8","replace") if n<4096 else ""

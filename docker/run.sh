@@ -4,7 +4,8 @@ if [ ! -d /ot/src/resources/phase_3 ]; then
   echo "The game's resources are missing: mount your resources folder (with phase_3, phase_4 and the rest) at /ot/src/resources" >&2
   exit 1
 fi
-mkdir -p /ot/data/phone_logs /ot/data/backups /ot/data/logs /ot/src/astron/databases/astrondb /ot/src/astron/logs
+mkdir -p /ot/data/phone_logs /ot/data/backups /ot/data/logs /ot/data/invasions /ot/src/astron/databases/astrondb /ot/src/astron/logs
+rm -f /ot/data/invasions/*.json     # districts start with no invasion, so a file left from before a restart would be wrong
 [ -f /ot/data/users.json ] || echo '{"open_registration": true, "users": {}}' > /ot/data/users.json
 chmod 666 /ot/data/users.json
 L=/ot/data/logs
