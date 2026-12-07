@@ -31,7 +31,8 @@ CogdoGames = {
     'flying': DistCogdoFlyingGameAI}
 TrackToCogdoGame = {
     's': 'maze',
-    'l': 'flying'}
+    'l': 'flying',
+    'm': 'crane'}
 IntGames = set([
     'boardroom',
     'crane',
@@ -78,7 +79,7 @@ class DistributedCogdoInteriorAI(DistributedObjectAI.DistributedObjectAI):
         self.suitsKilledPerFloor = []
         self.battle = None
         self.timer = Timer.Timer()
-        self._wantBarrelRoom = config.GetBool('cogdo-want-barrel-room', 1 if self.bldg.track == 'l' else 0)
+        self._wantBarrelRoom = config.GetBool('cogdo-want-barrel-room', 1 if self.bldg.track in ('l', 'm') else 0)
         self.barrelRoom = None
         self.intElevator = None
         self.responses = {}
