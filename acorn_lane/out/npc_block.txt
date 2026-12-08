@@ -1,0 +1,6 @@
+# Acorn Lane (6100), the street off Acorn Acres, is Oak Street's layout, so it borrows Oak Street's people: ids 5301.. become 6101.., the
+# shop interiors 58xx become 66xx
+for _id, _desc in [(i, d) for i, d in list(NPCToonDict.items()) if 5300 < i < 5400 and 5800 <= d[0] < 5900]:
+    NPCToonDict[_id + 800] = (_desc[0] + 800,) + tuple(_desc[1:])
+    lnames[_id + 800] = lnames[_id]
+del lnames

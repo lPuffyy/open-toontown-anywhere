@@ -1,0 +1,4 @@
+# Acorn Lane (6100): the shops have their own names (the interior zone is 6600 + the building block)
+ACORN_LANE_SHOPS = {4: 'Branch Out Bank', 5: 'Leaf It To Us Landscaping', 9: 'Twig & Berry Tailors', 10: 'Seedling Day Care', 11: 'Nutcracker Dental', 15: 'Nutty Squirrel Cafe', 17: 'Pine Cone Pillows', 19: 'Acorn Squash Gym', 21: 'Oak & Awe Antiques', 26: 'Bark Avenue Pet Spa', 27: 'Sap Happy Syrup Co.', 28: 'Timber! Furniture', 30: 'Chestnut Roasters', 33: 'Mighty Oaks Lumber', 35: 'Squirrel Away Savings', 36: 'Hollow Log Hotel', 37: 'Woodpecker Plumbing'}
+for _block, _name in ACORN_LANE_SHOPS.items():
+    zone2TitleDict[6600 + _block] = (_name, '')
