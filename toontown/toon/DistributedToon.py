@@ -2701,9 +2701,17 @@ class DistributedToon(DistributedPlayer.DistributedPlayer, Toon.Toon, Distribute
     def setResumeContext(self, context):
         if context:
             try:
-                self.pendingResumeContext = json.loads(context)
-            except Exception:
-                self.pendingResumeContext = None
+                context = json.loads(context)
+            except ValueError:
+                context = None
+            if isinstance(context, dict) and 'golfTurn' in context:
+                snapshot = context['golfTurn']
+                if getattr(self.cr, 'golfResumeCourseId', None) == snapshot['course']:
+                    course = self.cr.doId2do.get(snapshot['course'])
+                    if course:
+                        course.restoreHole(snapshot)
+                return
+            self.pendingResumeContext = context
         else:
             self.pendingResumeContext = None
 

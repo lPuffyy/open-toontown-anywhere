@@ -51,6 +51,8 @@ class DistributedGolfCourse(DistributedObject.DistributedObject, FSM, DelayDelet
         self.golfRewardDialog = None
         self.rewardIval = None
         self.scoreBoard = None
+        self.music = None
+        self.loadingCourse = False
         self.exit = False
         self.drivingToons = []
         return
@@ -69,10 +71,13 @@ class DistributedGolfCourse(DistributedObject.DistributedObject, FSM, DelayDelet
         self.normalExit = 1
         count = self.modelCount
         loader.beginBulkLoad('minigame', TTLocalizer.HeadingToMinigameTitle % self.getTitle(), count, 1, TTLocalizer.TIP_GOLF)
+        self.loadingCourse = True
         self.load()
         globalClock.syncFrameTime()
         self.onstage()
         self.accept('clientCleanup', self._handleClientCleanup)
+        if getattr(self.cr, 'golfResumeCourseId', None) == self.doId:
+            taskMgr.doMethodLater(15, self.resumeTimedOut, self.uniqueName('golf-resume-timeout'))
 
     def _handleClientCleanup(self):
         self._destroyDelayDelete()
@@ -85,6 +90,8 @@ class DistributedGolfCourse(DistributedObject.DistributedObject, FSM, DelayDelet
 
     def delete(self):
         print('GOLF COURSE DELETE')
+        taskMgr.remove(self.uniqueName('golf-resume-timeout'))
+        self.finishLoadingCourse()
         self.ignore('clientCleanup')
         if self.scoreBoard:
             self.scoreBoard.delete()
@@ -98,8 +105,9 @@ class DistributedGolfCourse(DistributedObject.DistributedObject, FSM, DelayDelet
 
             self.toonPanels = None
         self.scores = None
-        self.music.stop()
-        self.music = None
+        if self.music:
+            self.music.stop()
+            self.music = None
         for avId in self.avIdList:
             av = base.cr.doId2do.get(avId)
             if av:
@@ -167,7 +175,7 @@ class DistributedGolfCourse(DistributedObject.DistributedObject, FSM, DelayDelet
 
     def setPlayHole(self):
         self.notify.debug('GOLF COURSE: received setPlayHole')
-        if self.state not in ['PlayHole', 'Cleanup']:
+        if self.state == 'WaitStartHole':
             self.request('PlayHole')
 
     def getTitle(self):
@@ -195,7 +203,7 @@ class DistributedGolfCourse(DistributedObject.DistributedObject, FSM, DelayDelet
                 return
             self.notify.warning('GOLF COURSE: setGameAbort: Aborting game')
             self.normalExit = 0
-            if not self.state == 'Cleanup':
+            if self.state not in ('Cleanup', 'Off'):
                 self.request('Cleanup')
             else:
                 self.notify.warning('GOLF COURSE: Attempting to clean up twice')
@@ -205,14 +213,14 @@ class DistributedGolfCourse(DistributedObject.DistributedObject, FSM, DelayDelet
         base.playMusic(self.music, looping=1, volume=0.9)
 
     def avExited(self, avId):
+        if avId in self.exitedAvIdList:
+            return
         self.exitedAvIdList.append(avId)
         hole = base.cr.doId2do.get(self.curHoleDoId)
         if hole:
             hole.avExited(avId)
         if self.localAvId == avId:
             self.notify.debug('forcing setCourseAbort')
-            if self.state == 'Join':
-                loader.endBulkLoad('minigame')
             self.setCourseAbort(0)
         self.exitMessageForToon(avId)
 
@@ -251,13 +259,48 @@ class DistributedGolfCourse(DistributedObject.DistributedObject, FSM, DelayDelet
         pass
 
     def enterPlayHole(self):
-        loader.endBulkLoad('minigame')
+        self.finishLoadingCourse()
+
+    def finishLoadingCourse(self):
+        if self.loadingCourse:
+            self.loadingCourse = False
+            loader.endBulkLoad('minigame')
+
+    def restoreHole(self, snapshot):
+        if self.state == 'Cleanup':
+            return
+        taskMgr.remove(self.uniqueName('golf-resume-timeout'))
+        hole = self.cr.doId2do.get(snapshot['hole'])
+        if (self.state != 'PlayHole' or not self.scoreBoard or not hole
+                or self.curHoleDoId != hole.doId or hole.golfCourse is not self):
+            self.abortResume()
+            return
+        self.cr.golfResumeCourseId = None
+        if not hole.restoreTurn(snapshot):
+            self.cr.golfResumeCourseId = self.doId
+            self.abortResume()
+            return
+        self.updateScoreBoard()
+        self.notify.info('Golf resume restored course %s, hole %s, golfer %s' %
+                         (self.doId, hole.doId, snapshot['golfer']))
+
+    def resumeTimedOut(self, task):
+        if self.cr.golfResumeCourseId == self.doId:
+            self.abortResume()
+        return task.done
+
+    def abortResume(self):
+        self.notify.info('Golf resume could not restore course %s; returning to Acorn MiniGolf' % self.doId)
+        self.sendUpdate('setAvatarExited', [])
+        self.setCourseAbort(self.localAvId)
 
     def exitPlayHole(self):
         pass
 
     def enterCleanup(self):
         print('GOLF COURSE CLEANUP')
+        taskMgr.remove(self.uniqueName('golf-resume-timeout'))
+        self.finishLoadingCourse()
         base.localAvatar.stopSleepWatch()
         for action in self.cleanupActions:
             action()
@@ -278,7 +321,8 @@ class DistributedGolfCourse(DistributedObject.DistributedObject, FSM, DelayDelet
 
         self.ignoreAll()
         if self.hasLocalToon:
-            messenger.send('leavingGolf')
+            if not self.cr.playGame.handleGolfResumeRejected(self):
+                messenger.send('leavingGolf')
             self._destroyDelayDelete()
         return
 
@@ -307,6 +351,8 @@ class DistributedGolfCourse(DistributedObject.DistributedObject, FSM, DelayDelet
         return retval
 
     def setScores(self, scoreList):
+        if not self.scoreBoard:
+            return  # A returning client receives the scores again with course setup.
         scoreList.reverse()
         for avId in self.avIdList:
             avScores = []
@@ -346,6 +392,8 @@ class DistributedGolfCourse(DistributedObject.DistributedObject, FSM, DelayDelet
         return retval
 
     def setReward(self, trophiesList, rankingsList, holeBestList, courseBestList, cupList, tieBreakWinner, aim0, aim1, aim2, aim3):
+        if getattr(self.cr, 'golfResumeCourseId', None) == self.doId:
+            return  # A course ending during re-entry cannot be resumed at a hole.
         self.trophiesList = trophiesList
         self.rankingsList = rankingsList
         self.holeBestList = holeBestList
