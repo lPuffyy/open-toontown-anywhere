@@ -506,11 +506,74 @@ def push_unsubscribe(body):
     with LOCK:
         subs=push_read(PUSH_SUBS,{})
         if subs.pop(ep,None) is not None: push_write(PUSH_SUBS,subs)
+# ---- the Android app (Firebase Cloud Messaging). The app is a WebView, which has no Web Push, so it registers an FCM token here instead.
+# Needs a Firebase service-account key at /ot/data/push/fcm_service_account.json; without it the Android side stays off and Web Push is unchanged.
+PUSH_FCM=os.path.join(PUSH,"fcm.json"); PUSH_FCM_KEY=os.path.join(PUSH,"fcm_service_account.json"); FCM_TOK={"v":None,"exp":0}
+def fcm_account():
+    try:
+        a=json.load(open(PUSH_FCM_KEY,encoding="utf8"))
+        return a if a.get("project_id") and a.get("private_key") and a.get("client_email") else None
+    except Exception: return None
+def fcm_access_token(acct):
+    """a short-lived OAuth token from the service account (a signed JWT traded at Google), kept for most of its hour"""
+    if FCM_TOK["v"] and time.time()<FCM_TOK["exp"]-120: return FCM_TOK["v"]
+    from cryptography.hazmat.primitives import hashes, serialization
+    from cryptography.hazmat.primitives.asymmetric import padding
+    import urllib.request, urllib.parse
+    b64=lambda b: base64.urlsafe_b64encode(b).rstrip(b"=")
+    now=int(time.time())
+    head=b64(json.dumps({"alg":"RS256","typ":"JWT"}).encode()); claim=b64(json.dumps({"iss":acct["client_email"],"scope":"https://www.googleapis.com/auth/firebase.messaging","aud":"https://oauth2.googleapis.com/token","iat":now,"exp":now+3600}).encode())
+    key=serialization.load_pem_private_key(acct["private_key"].encode(),password=None)
+    sig=b64(key.sign(head+b"."+claim,padding.PKCS1v15(),hashes.SHA256()))
+    req=urllib.request.Request("https://oauth2.googleapis.com/token",data=urllib.parse.urlencode({"grant_type":"urn:ietf:params:oauth:grant-type:jwt-bearer","assertion":(head+b"."+claim+b"."+sig).decode()}).encode())
+    j=json.loads(urllib.request.urlopen(req,timeout=10).read().decode())
+    FCM_TOK["v"]=j["access_token"]; FCM_TOK["exp"]=now+int(j.get("expires_in",3600)); return FCM_TOK["v"]
+def fcm_subscribe(body,ip):
+    now=time.time(); PUSH_RATE[ip]=[x for x in PUSH_RATE.get(ip,[]) if now-x<3600]
+    if len(PUSH_RATE[ip])>=20: return "Too many tries. Try again later."
+    PUSH_RATE[ip].append(now)
+    try:
+        j=json.loads(body); tok=j.get("token")
+        topics=[x for x in (j.get("topics") if isinstance(j.get("topics"),list) else list(PUSH_TOPICS)) if x in PUSH_TOPICS]
+        if not isinstance(tok,str) or not re.match(r"^[A-Za-z0-9_:.-]{40,400}$",tok): return "Not a valid token."
+    except Exception: return "Not a valid token."
+    if fcm_account() is None: return "Notifications are not available right now."
+    with LOCK:
+        toks=push_read(PUSH_FCM,{})
+        if len(toks)>=5000 and tok not in toks: return "Full."
+        toks[tok]={"t":toks.get(tok,{}).get("t",int(now)),"topics":topics}; push_write(PUSH_FCM,toks)
+    return None
+def fcm_unsubscribe(body):
+    try: tok=json.loads(body).get("token")
+    except Exception: return
+    with LOCK:
+        toks=push_read(PUSH_FCM,{})
+        if toks.pop(tok,None) is not None: push_write(PUSH_FCM,toks)
+def fcm_deliver(rec,title,text,url,topic):
+    """send one message to every Android token that wants this kind; returns (delivered, expired tokens, failed)"""
+    ok=failed=0; dead=[]
+    acct=fcm_account()
+    if acct is None: return 0,[],0
+    import urllib.request, urllib.error
+    try: bearer=fcm_access_token(acct)
+    except Exception as e: rec["fcm_error"]=str(e)[:120]; return 0,[],1
+    for tok,r in list(push_read(PUSH_FCM,{}).items()):
+        if not push_wants(r,topic): continue
+        msg={"message":{"token":tok,"data":{"title":title,"body":text,"url":url},"android":{"priority":"HIGH","ttl":"86400s"}}}
+        req=urllib.request.Request("https://fcm.googleapis.com/v1/projects/%s/messages:send"%acct["project_id"],data=json.dumps(msg).encode(),headers={"Authorization":"Bearer "+bearer,"Content-Type":"application/json"})
+        try: urllib.request.urlopen(req,timeout=10).read(); ok+=1
+        except urllib.error.HTTPError as e:
+            if e.code==404: dead.append(tok)       # UNREGISTERED: the app was removed or the token rotated (a 400 is a bad message, never a reason to drop tokens)
+            else: failed+=1
+        except Exception: failed+=1
+    return ok,dead,failed
+def fcm_count(topic=None):
+    return sum(1 for r in push_read(PUSH_FCM,{}).values() if topic is None or push_wants(r,topic))
 def push_state():
     sent=push_read(PUSH_SENT,[])
     subs=push_read(PUSH_SUBS,{})
-    return {"ready":push_public_key() is not None,"subscribers":len(subs),"busy":PUSH_BUSY[0],"history":sent[-15:][::-1],"presets":push_presets(),
-            "topics":[{"key":k,"name":n,"count":sum(1 for r in subs.values() if push_wants(r,k))} for k,n in PUSH_TOPICS.items()]}
+    return {"ready":push_public_key() is not None or fcm_account() is not None,"android":fcm_account() is not None,"androidSubscribers":fcm_count(),"subscribers":len(subs)+fcm_count(),"busy":PUSH_BUSY[0],"history":sent[-15:][::-1],"presets":push_presets(),
+            "topics":[{"key":k,"name":n,"count":sum(1 for r in subs.values() if push_wants(r,k))+fcm_count(k)} for k,n in PUSH_TOPICS.items()]}
 def push_deliver(rec,title,text,url,by,topic):
     ok=gone=failed=0
     try:
@@ -525,8 +588,15 @@ def push_deliver(rec,title,text,url,by,topic):
                 else: failed+=1
             except Exception: failed+=1
     except Exception as e: failed+=1; rec["error"]=str(e)[:120]
+    fdead=[]
+    try: fok,fdead,ffail=fcm_deliver(rec,title,text,url,topic); ok+=fok; failed+=ffail; gone+=len(fdead)
+    except Exception as e: failed+=1; rec["fcm_error"]=str(e)[:120]
     dead=rec.pop("dead",[])
     with LOCK:
+        if fdead:
+            toks=push_read(PUSH_FCM,{})
+            for t in fdead: toks.pop(t,None)
+            push_write(PUSH_FCM,toks)
         if dead:
             subs=push_read(PUSH_SUBS,{})
             for ep in dead: subs.pop(ep,None)
@@ -545,9 +615,9 @@ def push_send(req,by):
     if "{players}" in title+text: n=str(push_online_count()); title=title.replace("{players}",n)[:60]; text=text.replace("{players}",n)[:200]
     if not title or not text: return "Write a title and a message.",None
     if not re.match(r"^/[A-Za-z0-9_./?=&#%-]*$",url) or url.startswith("//"): return "The link must be a path on this site, such as /play/.",None
-    if push_public_key() is None: return "Push is not installed on this server yet.",None
+    if push_public_key() is None and fcm_account() is None: return "Push is not installed on this server yet.",None
     if PUSH_BUSY[0]: return "A message is still being sent. Wait a moment.",None
-    n=sum(1 for r in push_read(PUSH_SUBS,{}).values() if push_wants(r,topic))
+    n=sum(1 for r in push_read(PUSH_SUBS,{}).values() if push_wants(r,topic))+fcm_count(topic)
     if not n: return "Nobody has turned on %s notifications yet."%PUSH_TOPICS[topic],None
     PUSH_BUSY[0]=True; rec={"t":int(time.time()),"by":by,"topic":topic,"title":title,"text":text,"url":url,"to":n}
     with LOCK:
@@ -600,6 +670,8 @@ class H(http.server.BaseHTTPRequestHandler):
         if path in ("/mod/api/accounts","/mod/api/reports","/mod/api/items"):
             if not self.mod_session(): return self.reply_json(401,{"error":"Sign in again."})
             return self.reply_json(200,{"accounts":mod_accounts,"reports":mod_reports,"items":mod_items}[path.rsplit("/",1)[1]]())
+        if path=="/push/android":
+            return self.reply_json(200,{"ok":fcm_account() is not None})
         if path=="/push/key":
             k=push_public_key()
             return self.reply_json(200 if k else 503,{"key":k} if k else {"error":"Push is not installed on this server yet."})
@@ -634,6 +706,10 @@ class H(http.server.BaseHTTPRequestHandler):
             err=push_subscribe(body,ip); return self.reply_json(400 if err else 200,{"error":err} if err else {"ok":True})
         if self.path=="/push/unsubscribe":
             push_unsubscribe(body); return self.reply_json(200,{"ok":True})
+        if self.path=="/push/fcm":
+            err=fcm_subscribe(body,ip); return self.reply_json(400 if err else 200,{"error":err} if err else {"ok":True})
+        if self.path=="/push/fcm/unsubscribe":
+            fcm_unsubscribe(body); return self.reply_json(200,{"ok":True})
         if self.path=="/mod/api/push":
             by=self.mod_session()
             if not by: return self.reply_json(401,{"error":"Sign in again."})
