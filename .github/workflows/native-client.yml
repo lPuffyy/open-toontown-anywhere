@@ -40,7 +40,7 @@ jobs:
       - name: Install runtime dependencies and direct overlay
         run: |
           python -m pip install --upgrade pip
-          python -m pip install --pre --extra-index-url https://archive.panda3d.org/simple/ "panda3d>=1.11.0.dev0"
+          bash native/install-panda3d.sh linux64
           python -m pip install -r native/requirements-build.txt
           SITE_DIR=$(python -c "import site; print(site.getsitepackages()[0])")
           cp -r docker/overlay/direct/* "$SITE_DIR/direct/"
@@ -108,7 +108,7 @@ jobs:
         shell: bash
         run: |
           python -m pip install --upgrade pip
-          python -m pip install --pre --extra-index-url https://archive.panda3d.org/simple/ "panda3d>=1.11.0.dev0"
+          bash native/install-panda3d.sh "${{ matrix.plat }}"
           python -m pip install -r native/requirements-build.txt
           SITE_DIR=$(python -c "import site; print(site.getsitepackages()[0])")
           cp -r docker/overlay/direct/* "$SITE_DIR/direct/"
