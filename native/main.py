@@ -183,16 +183,21 @@ def main(argv=None):
 
     etc_panda = Filename.fromOsSpecific(etc_dir).getFullpath()
     res_panda = Filename.fromOsSpecific(res_dir).getFullpath()
-    loadPrcFileData(
-        'native-client-paths',
-        '\n'.join([
-            'window-title Toontown: Anywhere',
-            'aspect-ratio 0',
-            'model-path %s' % res_panda,
+    # A packaged build ships etc/Configrc.prc next to the exe, which Panda loads
+    # on its own and which already names the DC files; adding them again would
+    # read each DC file twice ("Duplicate typedef name").
+    from panda3d.core import ConfigVariableList
+    prc_lines = [
+        'window-title Toontown: Anywhere',
+        'aspect-ratio 0',
+        'model-path %s' % res_panda,
+    ]
+    if ConfigVariableList('dc-file').getNumUniqueValues() == 0:
+        prc_lines += [
             'dc-file %s/toon.dc' % etc_panda,
             'dc-file %s/otp.dc' % etc_panda,
-        ]),
-    )
+        ]
+    loadPrcFileData('native-client-paths', '\n'.join(prc_lines))
 
     device = NativeDeviceSettings(os.path.join(data_dir, 'device_settings.json'))
     device.apply_startup_prc()
