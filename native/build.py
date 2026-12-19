@@ -38,9 +38,25 @@ def detect_platform():
     return 'linux64'
 
 
+def dc_imported_modules(repo_root=REPO_ROOT):
+    """Modules the DC files import literally (no /AI or /UD suffix); the client imports them at start-up,
+    even when the name ends in AI or UD, so the build must keep them."""
+    import glob
+    import re
+    found = set()
+    for path in glob.glob(os.path.join(repo_root, 'etc', '*.dc')):
+        with open(path, encoding='utf-8', errors='replace') as f:
+            for line in f:
+                m = re.match(r'\s*from\s+([\w./]+)\s+import\s', line)
+                if m:
+                    found.add(m.group(1).split('/')[0])
+    return found
+
+
 def discover_server_only_modules(repo_root=REPO_ROOT):
     """Return dotted names of server-only (*AI, *UD, *Repository, *Start) modules to exclude."""
     excluded = []
+    keep = dc_imported_modules(repo_root)
     for pkg in ('otp', 'toontown'):
         pkg_dir = os.path.join(repo_root, pkg)
         if not os.path.isdir(pkg_dir):
@@ -56,7 +72,8 @@ def discover_server_only_modules(repo_root=REPO_ROOT):
                     dotted = rel[:-3].replace(os.sep, '.')
                     if dotted.endswith('.__init__'):
                         dotted = dotted[:-9]
-                    excluded.append(dotted)
+                    if dotted not in keep:
+                        excluded.append(dotted)
     return sorted(set(excluded))
 
 

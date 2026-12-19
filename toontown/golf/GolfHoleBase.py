@@ -3,7 +3,10 @@ from direct.directnotify import DirectNotifyGlobal
 from toontown.toonbase import ToontownGlobals
 from panda3d.core import *
 from panda3d.ode import OdeTriMeshData, OdeTriMeshGeom, OdeBody, OdeRayGeom
-from . import DistributedPhysicsWorldAI
+try:
+    from . import DistributedPhysicsWorldAI  # unused here; the native client build leaves *AI modules out
+except ImportError:
+    DistributedPhysicsWorldAI = None
 from direct.fsm.FSM import FSM
 from toontown.ai.ToonBarrier import *
 from toontown.golf import GolfGlobals
