@@ -8,9 +8,9 @@ import ssl
 import sys
 import urllib.request
 
-from .device import NativeDeviceSettings
-from .paths import get_bundle_dir, get_etc_dir, get_resources_dir, get_user_data_dir
-from .wsproxy import LocalWSProxy, derive_ws_url
+from native.device import NativeDeviceSettings
+from native.paths import get_bundle_dir, get_etc_dir, get_resources_dir, get_user_data_dir
+from native.wsproxy import LocalWSProxy, derive_ws_url
 
 
 def _ensure_overlay_on_path():

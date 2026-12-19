@@ -42,7 +42,7 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install --pre --extra-index-url https://archive.panda3d.org/simple/ "panda3d>=1.11.0.dev0"
           python -m pip install -r native/requirements-build.txt
-          SITE_DIR=$(python -c "import site; print(site.getsitepackages()[0])")
+          SITE_DIR=$(python -c "import sysconfig; print(sysconfig.get_paths()['purelib'])")
           cp -r docker/overlay/direct/* "$SITE_DIR/direct/"
 
       - name: Compile check and tests
@@ -110,7 +110,7 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install --pre --extra-index-url https://archive.panda3d.org/simple/ "panda3d>=1.11.0.dev0"
           python -m pip install -r native/requirements-build.txt
-          SITE_DIR=$(python -c "import site; print(site.getsitepackages()[0])")
+          SITE_DIR=$(python -c "import sysconfig; print(sysconfig.get_paths()['purelib'])")
           cp -r docker/overlay/direct/* "$SITE_DIR/direct/"
 
       - name: Cache Nuitka C build
