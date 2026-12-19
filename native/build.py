@@ -32,6 +32,7 @@ _SERVER_EXACT_NAMES = frozenset((
 _CLIENT_NEEDED_SERVER_NAMED = frozenset((
     'toontown.coghq.DistributedHealBarrelAI',
     'toontown.coghq.DistributedGagBarrelAI',
+    'toontown.coghq.DistributedBarrelBaseAI',
 ))
 
 
