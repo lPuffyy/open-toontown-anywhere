@@ -1,6 +1,11 @@
 from panda3d.core import *
-from toontown.coghq import DistributedHealBarrelAI
-from toontown.coghq import DistributedGagBarrelAI
+# The barrel classes are only used by the AI (BarrelDefs); the client needs just the positions and setBarrelAttr,
+# and the native client build leaves the *AI modules out.
+try:
+    from toontown.coghq import DistributedHealBarrelAI
+    from toontown.coghq import DistributedGagBarrelAI
+except ImportError:
+    DistributedHealBarrelAI = DistributedGagBarrelAI = None
 PieToonup = 1
 PieToonupNerfed = 2
 PieDamageMult = 1.0
@@ -9,12 +14,12 @@ AttackMult = 1.0
 AttackMultNerfed = 0.5
 HitCountDamage = 35
 HitCountDamageNerfed = 50
-BarrelDefs = {8000: {'type': DistributedHealBarrelAI.DistributedHealBarrelAI,
+BarrelDefs = {8000: {'type': (DistributedHealBarrelAI and DistributedHealBarrelAI.DistributedHealBarrelAI),
         'pos': Point3(15, 23, 0),
         'hpr': Vec3(-45, 0, 0),
         'rewardPerGrab': 50,
         'rewardPerGrabMax': 0},
- 8001: {'type': DistributedGagBarrelAI.DistributedGagBarrelAI,
+ 8001: {'type': (DistributedGagBarrelAI and DistributedGagBarrelAI.DistributedGagBarrelAI),
         'pos': Point3(15, -23, 0),
         'hpr': Vec3(-135, 0, 0),
         'gagLevel': 3,
@@ -22,7 +27,7 @@ BarrelDefs = {8000: {'type': DistributedHealBarrelAI.DistributedHealBarrelAI,
         'gagTrack': 3,
         'rewardPerGrab': 10,
         'rewardPerGrabMax': 0},
- 8002: {'type': DistributedGagBarrelAI.DistributedGagBarrelAI,
+ 8002: {'type': (DistributedGagBarrelAI and DistributedGagBarrelAI.DistributedGagBarrelAI),
         'pos': Point3(21, 20, 0),
         'hpr': Vec3(-45, 0, 0),
         'gagLevel': 3,
@@ -30,7 +35,7 @@ BarrelDefs = {8000: {'type': DistributedHealBarrelAI.DistributedHealBarrelAI,
         'gagTrack': 4,
         'rewardPerGrab': 10,
         'rewardPerGrabMax': 0},
- 8003: {'type': DistributedGagBarrelAI.DistributedGagBarrelAI,
+ 8003: {'type': (DistributedGagBarrelAI and DistributedGagBarrelAI.DistributedGagBarrelAI),
         'pos': Point3(21, -20, 0),
         'hpr': Vec3(-135, 0, 0),
         'gagLevel': 3,
