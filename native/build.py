@@ -28,6 +28,13 @@ _SERVER_EXACT_NAMES = frozenset((
 ))
 
 
+# Server-named modules (*AI) that client code still imports at load time (SellbotBossGlobals), so the build must keep them.
+_CLIENT_NEEDED_SERVER_NAMED = frozenset((
+    'toontown.coghq.DistributedHealBarrelAI',
+    'toontown.coghq.DistributedGagBarrelAI',
+))
+
+
 def detect_platform():
     sys_name = sys.platform
     arch = platform.machine().lower()
@@ -56,7 +63,8 @@ def discover_server_only_modules(repo_root=REPO_ROOT):
                     dotted = rel[:-3].replace(os.sep, '.')
                     if dotted.endswith('.__init__'):
                         dotted = dotted[:-9]
-                    excluded.append(dotted)
+                    if dotted not in _CLIENT_NEEDED_SERVER_NAMED:
+                        excluded.append(dotted)
     return sorted(set(excluded))
 
 

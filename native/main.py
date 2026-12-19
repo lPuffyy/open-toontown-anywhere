@@ -115,7 +115,17 @@ def parse_args(argv=None):
     return parser.parse_args(argv)
 
 
+def _ensure_std_streams():
+    """A windowed (no console) Windows build has no stdout/stderr; the launcher's log tee writes to them and would crash."""
+    for name in ('stdout', 'stderr'):
+        if getattr(sys, name, None) is None:
+            setattr(sys, name, open(os.devnull, 'w'))
+        if getattr(sys, '__%s__' % name, None) is None:
+            setattr(sys, '__%s__' % name, getattr(sys, name))
+
+
 def main(argv=None):
+    _ensure_std_streams()
     os.environ['OT_NATIVE_CLIENT'] = '1'
     args = parse_args(argv)
     _ensure_overlay_on_path()
