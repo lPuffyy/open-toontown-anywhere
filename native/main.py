@@ -204,6 +204,10 @@ def main(argv=None):
         _link_resources(etc_parent, res_dir)
         try:
             os.chdir(etc_parent)
+            # Panda keeps its own working folder and ignores os.chdir, so the
+            # game's relative etc/ and resources/ paths need this as well.
+            from panda3d.core import VirtualFileSystem
+            VirtualFileSystem.get_global_ptr().chdir(Filename.from_os_specific(etc_parent))
         except OSError:
             pass
 
