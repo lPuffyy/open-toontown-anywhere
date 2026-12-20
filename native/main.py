@@ -13,6 +13,31 @@ from native.paths import get_bundle_dir, get_etc_dir, get_resources_dir, get_use
 from native.wsproxy import LocalWSProxy, derive_ws_url
 
 
+def _link_resources(base_dir, res_dir):
+    """Make `<base_dir>/resources` point at the resources folder.
+
+    The game code looks for `resources/phase_*/...` relative to the working
+    directory. When a launcher installs the client and the resources side by
+    side, they are not in the same folder, so link them. Best effort: a
+    failure just leaves things as they were.
+    """
+    link = os.path.join(base_dir, 'resources')
+    try:
+        if os.path.lexists(link):
+            return
+        if os.path.normcase(os.path.abspath(res_dir)) == os.path.normcase(os.path.abspath(link)):
+            return
+        if os.name == 'nt':
+            import subprocess
+            subprocess.run(['cmd', '/c', 'mklink', '/J', link, os.path.abspath(res_dir)],
+                           check=True, capture_output=True,
+                           creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+        else:
+            os.symlink(os.path.abspath(res_dir), link)
+    except Exception as exc:  # noqa: BLE001
+        print('could not link resources: %s' % exc, file=sys.stderr)
+
+
 def _ensure_overlay_on_path():
     """Prepend docker/overlay when running from a source checkout without installed Astron direct."""
     try:
@@ -176,6 +201,7 @@ def main(argv=None):
 
     etc_parent = os.path.dirname(etc_dir)
     if os.path.isfile(os.path.join(etc_dir, 'twhitelist.dat')) and not args.selftest:
+        _link_resources(etc_parent, res_dir)
         try:
             os.chdir(etc_parent)
         except OSError:
