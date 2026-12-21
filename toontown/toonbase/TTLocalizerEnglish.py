@@ -8236,8 +8236,8 @@ FishBingoTypeCorners = 'Four Corners'
 FishBingoTypeDiagonal = 'Diagonals'
 FishBingoTypeThreeway = 'Three Way'
 FishBingoTypeBlockout = 'BLOCKOUT!'
-FishBingoStart = "It's time for Fish Bingo!  Go to any available pier to play!"
-FishBingoOngoing = 'Welcome! Fish Bingo is currently in progress.'
+FishBingoStart = "It's time for Fish Bingo!  Go to any available pier to play and enjoy 2x drop rates on Rare and rarer fish!"
+FishBingoOngoing = 'Welcome! Fish Bingo is currently in progress with 2x drop rates on Rare and rarer fish.'
 FishBingoEnd = 'Hope you had fun playing Fish Bingo.'
 FishBingoHelpMain = 'Welcome to Toontown Fish Bingo!  Everyone at the pond works together to fill the card before time runs out.'
 FishBingoHelpFlash = 'When you catch a fish, click on one of the flashing squares to mark the card.'
@@ -8286,7 +8286,7 @@ StartingBlock_TrackClosed = 'Sorry, this track is closed for remodeling.'
 StartingBlock_EnterPractice = 'Would you like to enter a practice race?'
 StartingBlock_EnterNonPractice = 'Would you like to enter a %s race for %s tickets?'
 StartingBlock_EnterShowPad = 'Would you like to park your car here?'
-StartingBlock_KickSoloRacer = 'Toon Battle and Grand Prix races require two or more racers.'
+StartingBlock_KickSoloRacer = 'Grand Prix races require two or more racers.'
 StartingBlock_Loading = 'Going to the Race!'
 LeaderBoard_Time = 'Time'
 LeaderBoard_Name = 'Racer Name'
@@ -8919,7 +8919,7 @@ HoleInOneShots = 'Hole In One Shots'
 EagleOrBetterShots = 'Eagle Or Better Shots'
 BirdieOrBetterShots = 'Birdie Or Better Shots'
 ParOrBetterShots = 'Par Or Better Shots'
-MultiPlayerCoursesCompleted = 'Multiplayer Courses Completed'
+MultiPlayerCoursesCompleted = 'Courses Completed'
 TwoPlayerWins = 'Two Player Wins'
 ThreePlayerWins = 'Three Player Wins'
 FourPlayerWins = 'Four Player Wins'
@@ -8954,9 +8954,6 @@ GolfTrophyDescriptions = [str(GolfGlobals.TrophyRequirements[GolfGlobals.Courses
  str(GolfGlobals.TrophyRequirements[GolfGlobals.ParOrBetterShots][0]) + ' ' + ParOrBetterShots,
  str(GolfGlobals.TrophyRequirements[GolfGlobals.ParOrBetterShots][1]) + ' ' + ParOrBetterShots,
  str(GolfGlobals.TrophyRequirements[GolfGlobals.ParOrBetterShots][2]) + ' ' + ParOrBetterShots,
- str(GolfGlobals.TrophyRequirements[GolfGlobals.MultiPlayerCoursesCompleted][0]) + ' ' + MultiPlayerCoursesCompleted,
- str(GolfGlobals.TrophyRequirements[GolfGlobals.MultiPlayerCoursesCompleted][1]) + ' ' + MultiPlayerCoursesCompleted,
- str(GolfGlobals.TrophyRequirements[GolfGlobals.MultiPlayerCoursesCompleted][2]) + ' ' + MultiPlayerCoursesCompleted,
  str(GolfGlobals.TrophyRequirements[GolfGlobals.CourseZeroWins][0]) + ' ' + CourseZeroWins,
  str(GolfGlobals.TrophyRequirements[GolfGlobals.CourseZeroWins][1]) + ' ' + CourseZeroWins,
  str(GolfGlobals.TrophyRequirements[GolfGlobals.CourseZeroWins][2]) + ' ' + CourseZeroWins,
@@ -9262,7 +9259,7 @@ HolidayNamesInCalendar = {1: ('Summer Fireworks', 'Celebrate Summer with a firew
  4: ('Winter Holiday', 'Celebrate the Winter Holiday with Toontastic decorations, party and Cattlelog items, and more!'),
  5: ('Skelecog Invasion', 'Stop the Skelecogs from invading Toontown!'),
  6: ('Mr. Hollywood Invasion', 'Stop the Mr. Hollywood Cogs from invading Toontown!'),
- 7: ('Fish Bingo', 'Fish Bingo Wednesday! Everyone at the pond works together to complete the card before time runs out.'),
+ 7: ('Fish Bingo', 'Fish Bingo Wednesday! Everyone at the pond works together to complete the card before time runs out, and Rare and rarer fish have 2x drop rates!'),
  8: ('Toon Species Election', 'Vote on the new Toon species! Will it be Goat? Will it be Pig?'),
  9: ('Black Cat Day', 'Happy Halloween! Create a Toontastic Black Cat Toon - Today Only!'),
  13: ('Trick or Treat', 'Happy Halloween! Trick or treat throughout Toontown to get a nifty Halloween pumpkin head reward!'),
@@ -9336,37 +9333,8 @@ CogdoBarrelRoomTitle = 'Stomper Room'
 CogdoBarrelIntroMovieDialogue = "Good work! You've halted the %s! Grab the Laff and Gag Barrels before the Cogs come!" % CogdoStomperName
 BoardroomGameTitle = 'Boardroom Hijinks'
 BoardroomGameInstructions = 'The COGS are having a meeting to decide what to do with stolen gags. Slide on through and grab as many gag-destruction memos as you can!'
-CogdoCraneGameTitle = 'Cashbot Crane Defense'
-CogdoCraneGameInstructions = 'Use the arrow keys to move the crane and hold CTRL to energize the magnet. Throw Money Bags at oncoming Cogs for an explosive blast, or grab and roll Cogs to bowl through lines of Cogs and hit Moneybags!'
-CogdoCraneIntroMovieDialogue = (
-    (
-        "Cogs, advance! Overrun these Toons and empty their Laff reserves!",
-        "Move in, drones! Keep the pressure on and crush every Toon in the vault!",
-        "Send wave after wave! They won't survive our Cashbot onslaught!",
-    ),
-    (
-        'This is the Toon Resistance! Hold off the Cog waves with your cranes! Toss Money Bags for explosive blasts, or grab Cogs and roll them into Moneybags at the back!',
-        'Attention Toons! Protect your cranes for 3 minutes! Throw Money Bags at groups of Cogs, or bowl Cogs across the floor to earn bonus Laff barrels!',
-        'Toon Resistance here! Chain multiple Cog hits for bigger Laff multipliers, and watch out when Moneybags loses his patience!',
-    ),
-    (
-        "Hmph! I'll keep an eye on your cranes myself, Toons!",
-        "Try your best! My Cashbots don't take kindly to interference!",
-        "We'll see how long you last when I step in myself!",
-    ),
-)
-CogdoCraneLaffBankTitle = 'LAFF BANK'
-CogdoCraneCogsGuiTitle = 'COGS STOPPED'
-CogdoCraneBossGuiTitle = 'MONEYBAGS'
-CogdoCraneIntroMessage = 'Hold CTRL to grab Money Bags or Cogs! Defend for 3:00!'
-CogdoCraneOvertimeMessage = 'No more waves! Clear the remaining Cogs!'
-CogdoCraneBossChargeTaunt = 'Do I have to do everything myself?'
-CogdoCraneBossDisruptTaunt = 'Hands off the merchandise!'
-CogdoCraneBossChargingBanner = 'Moneybags is advancing! Hit him before he reaches the center!'
-CogdoCraneCraneDisruptedMessage = 'Moneybags jolted your crane!'
-CogdoCraneZapMessage = 'A Cog reached your crane!'
-CogdoCraneFinishTitle = 'All Clear! Great Defense!'
-CogdoCraneFinishSummary = 'Team Laff Bank: %d\nCogs Stopped: %d   |   Best Combo: %dx\nBonus Laff Barrels Earned: %d / %d'
+CogdoCraneGameTitle = 'Vend-A-Stomper'
+CogdoCraneGameInstructions = 'The COGS are using a coin-operated machine to destroy laff barrels. Use the cranes to pick up and throw money bags, in order to prevent barrel destruction!'
 CogdoMazeGameTitle = 'Mover & Shaker\nField Office'
 CogdoMazeGameInstructions = 'The big Mover & Shaker Cogs have the code to open the door. Defeat them with your water balloons in order to get it!'
 CogdoMazeIntroMovieDialogue = (("This is the Toon Resistance! The Movers & Shakers\nhave our Jokes, and they've locked the exit!",), ('Grab water balloons at coolers, and throw them at Cogs!\nSmall Cogs drop Jokes, BIG COGS open the exit.',), ('The more Jokes you rescue, the bigger your Toon-Up\nat the end. Good luck!',))

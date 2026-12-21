@@ -185,7 +185,22 @@ class TownBattle(StateData.StateData):
         scale, spacing, height = 0.8, 0.4, 0.84
         if self.mobileCogPanels:
             aspect = base.getAspectRatio()
-            # Leave room for the timer even on narrower phone viewports.
+            if len(panels) > 2:
+                scale = max(0.55, min(0.8, (aspect - 0.08) / 0.64))
+                spacing = scale * 0.6
+                height = 0.58
+                for i, panel in enumerate(panels):
+                    column = i % 2
+                    row = i // 2
+                    panel.setScale(scale)
+                    if len(panels) == 3 and row == 1:
+                        x = 0
+                    else:
+                        x = (0.5 - column) * spacing
+                    panel.setPos(x, 0, height - row * scale * 0.72)
+                self.timer.setX(aspect - 0.28)
+                return
+
             scale = max(0.8, min(1.5, (aspect - 0.6) / 0.91))
             spacing = scale * 0.46
             height = 0.97 - scale * 0.1761

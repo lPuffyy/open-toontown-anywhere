@@ -1,4 +1,4 @@
-from panda3d.core import ColorBlendAttrib, TextureAttrib
+from panda3d.core import ColorBlendAttrib
 ModelPhase = 5
 ModelTypes = {'animation': 'a',
  'model': 'm',
@@ -8,19 +8,6 @@ ModelGroups = {'area': 'ara',
 Games = {'flying': 'cfg',
  'maze': 'cmg',
  'shared': 'csa'}
-
-
-def applyCashbotPortraitTexture(model):
-    """Share Money Bags artwork between exterior banners and penthouse paintings."""
-    texture = loader.loadTexture('phase_5/maps/cashbot_field_office_palette.png')
-    for gnp in model.findAllMatches('**/+GeomNode'):
-        node = gnp.node()
-        for i in range(node.getNumGeoms()):
-            state = node.getGeomState(i)
-            textures = state.getAttrib(TextureAttrib)
-            if textures and textures.getTexture() and 'cogdominium_palette_3cmla_1' in textures.getTexture().getName():
-                textures = textures.addOnStage(textures.getOnStage(0), texture)
-                node.setGeomState(i, state.setAttrib(textures))
 
 def loadFlyingModel(baseName, type = 'model', group = 'area'):
     return loadModel(baseName, 'flying', type=type, group=group)
@@ -86,9 +73,10 @@ class CogdoGameMovie:
         self._dialogueLabel.reparentTo(hidden)
 
     def unload(self):
-        if self._ival is not None and self._ival.isPlaying():
-            self.finish()
-        self._ival = None
+        self._stopUpdateTask()
+        if self._ival is not None:
+            self._ival.clearToInitial()
+            self._ival = None
         self._dialogueLabel.removeNode()
         del self._dialogueLabel
         return
@@ -101,6 +89,7 @@ class CogdoGameMovie:
         self._ival.start(elapsedTime)
 
     def _startUpdateTask(self):
+        self._stopUpdateTask()
         self._task = taskMgr.add(self._updateTask, 'CogdoGameMovie_updateTask', 45)
 
     def _stopUpdateTask(self):
