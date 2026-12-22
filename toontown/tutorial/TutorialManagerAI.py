@@ -253,7 +253,7 @@ class TutorialManagerAI(DistributedObjectAI.DistributedObjectAI):
 
             # do whatever needs to be done to make his quest state good
         elif av:
-            self.notify.debug("%s requestedSkipTutorial, but tutorialAck is 1")
+            self.notify.debug("%s requestedSkipTutorial, but tutorialAck is 1" % avId)
         else:
             response = 0
             self.notify.warning(
