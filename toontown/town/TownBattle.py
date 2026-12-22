@@ -146,11 +146,17 @@ class TownBattle(StateData.StateData):
          TownBattleToonPanel.TownBattleToonPanel(2),
          TownBattleToonPanel.TownBattleToonPanel(3))
         self.cogPanels = tuple(TownBattleCogPanel.TownBattleCogPanel() for i in range(4))
+        for cogPanel in self.cogPanels:
+            # Keep hud.anchor_hud from reparenting outer panels (|x| >= 0.8) to side anchors.
+            cogPanel.setTag('anch', '1')
         self.timer = ToontownTimer.ToontownTimer()
         self.timer.setPos(1.182, 0, 0.842)
         self.timer.setScale(0.4)
         self.timer.hide()
         self.mobileCogPanels = _isMobileClient()
+        if self.mobileCogPanels:
+            self.timer.reparentTo(base.a2dTopRight)
+            self.timer.setPos(-0.28, 0, -0.158)
         self.accept('window-event', self.__layoutCogPanels)
         return
 
@@ -191,7 +197,7 @@ class TownBattle(StateData.StateData):
             scale = max(0.45, min(1.5, avail / panelSpan))
             spacing = scale * 0.46
             height = 0.97 - scale * 0.1761
-            self.timer.setX(aspect - 0.28)
+            self.timer.setPos(-0.28, 0, -0.158)
         for i, panel in enumerate(panels):
             panel.setScale(scale)
             panel.setPos((len(panels) - 1) * spacing / 2 - i * spacing, 0, height)
@@ -517,6 +523,8 @@ class TownBattle(StateData.StateData):
         if numCogs != shownCount:
             self.notify.warning('Cog panel count mismatch: numCogs=%s shown=%s' % (numCogs, shownCount))
         self.__layoutCogPanels()
+        if currStateName != 'Off':
+            self.timer.show()
         if resetActivateMode:
             self.__enterPanels(self.numToons, self.localNum)
             for i in range(len(toons)):
