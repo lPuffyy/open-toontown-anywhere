@@ -221,7 +221,8 @@ class CogdoFlyingGame(DirectObject):
             player = self.toonId2Player[toonId]
             self.players.remove(player)
             del self.toonId2Player[toonId]
-            self.guiMgr.removeToonFromProgressMeter(player.toon)
+            if hasattr(self, 'guiMgr') and self.guiMgr:
+                self.guiMgr.removeToonFromProgressMeter(player.toon)
             player.exit()
             player.unload()
 

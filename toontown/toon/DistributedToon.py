@@ -2755,7 +2755,7 @@ class DistributedToon(DistributedPlayer.DistributedPlayer, Toon.Toon, Distribute
         return newText
 
     def toonUp(self, hpGained, hasInteractivePropBonus = False):
-        if self.hp == None or hpGained < 0:
+        if self.hp == None or self.maxHp == None or hpGained < 0:
             return
         oldHp = self.hp
         if self.hp + hpGained <= 0:
@@ -2933,10 +2933,7 @@ class DistributedToon(DistributedPlayer.DistributedPlayer, Toon.Toon, Distribute
                 usedStopped = True
             else:
                 self.disableAvatarControls()
-        self.setTeleporting(True)
-
         def onTeleportInDone():
-            self.setTeleporting(False)
             if usedStopped and place is not None and hasattr(place, 'fsm') and place.fsm.getCurrentState().getName() == 'stopped':
                 place.fsm.request('walk')
             elif wasWalk and not usedStopped:
