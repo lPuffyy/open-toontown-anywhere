@@ -7,6 +7,7 @@ from direct.fsm import ClassicFSM, State
 from direct.fsm import State
 from direct.directnotify import DirectNotifyGlobal
 from . import DistributedToon
+from . import StaffBadgeGui
 from toontown.friends import FriendInviter
 from . import ToonTeleportPanel
 from toontown.toonbase import TTLocalizer
@@ -70,6 +71,7 @@ class ToonAvatarDetailPanel(DirectFrame):
         self.avName = avName
         self.avatar = None
         self.createdAvatar = None
+        self.staffBadge = None
         self.fsm = ClassicFSM.ClassicFSM('ToonAvatarDetailPanel', [State.State('off', self.enterOff, self.exitOff, ['begin']),
          State.State('begin', self.enterBegin, self.exitBegin, ['query', 'data', 'off']),
          State.State('query', self.enterQuery, self.exitQuery, ['data', 'invalid', 'off']),
@@ -89,11 +91,16 @@ class ToonAvatarDetailPanel(DirectFrame):
             self.setPos(0.525 - 4.0 / 3.0 + inset, 0, 0.525)
         self.fsm.enterInitialState()
         self.fsm.request('begin')
+        self.accept('toonGMChanged-%d' % self.avId, self.__handleGMChanged)
         buttons.removeNode()
         gui.removeNode()
         return
 
     def cleanup(self):
+        self.ignore('toonGMChanged-%d' % self.avId)
+        if self.staffBadge is not None:
+            StaffBadgeGui.destroyStaffBadge(self.staffBadge)
+            self.staffBadge = None
         if self.fsm:
             self.fsm.request('off')
             self.fsm = None
@@ -193,10 +200,28 @@ class ToonAvatarDetailPanel(DirectFrame):
         else:
             text = TTLocalizer.AvatarDetailPanelOffline
         self.dataText['text'] = text
+        self.__updateStaffBadge()
         self.__updateTrackInfo()
         self.__updateTrophyInfo()
         self.__updateLaffInfo()
         return
+
+    def __updateStaffBadge(self):
+        if self.staffBadge is not None:
+            StaffBadgeGui.destroyStaffBadge(self.staffBadge)
+            self.staffBadge = None
+        av = self.avatar
+        if av is not None and getattr(av, 'isGM', None) and av.isGM():
+            gmType = av.getGMType() if getattr(av, 'getGMType', None) else None
+            self.staffBadge = StaffBadgeGui.createStaffBadge(
+                self,
+                gmType,
+                pos=(0.48, 0, 0.79),
+                scale=1.65,
+            )
+
+    def __handleGMChanged(self, _gmValue=0):
+        self.__updateStaffBadge()
 
     def __showAvatar(self):
         messenger.send('wakeup')

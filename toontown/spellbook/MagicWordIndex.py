@@ -57,7 +57,7 @@ class MagicWord(DirectObject):
     example = ""
 
     # The minimum access level required to use this Magic Word
-    accessLevel = 'MODERATOR'
+    accessLevel = 'ADMIN'
 
     # A restriction on the Magic Word which sets what kind or set of Distributed Objects it can be used on
     # By default, a Magic Word can affect everyone
@@ -184,6 +184,7 @@ class SetHP(MagicWord):
                    "value you specify. You are only allowed to specify a value between -1 and the target's maximum " \
                    "laff points. If you specify a value less than 1, the target will instantly go sad unless they " \
                    "are in Immortal Mode."
+    accessLevel = 'DEVELOPER'
     execLocation = MagicWordConfig.EXEC_LOC_SERVER
     arguments = [("hp", int, True)]
 
@@ -205,6 +206,7 @@ class SetMaxHP(MagicWord):
     desc = "Sets the target's max laff."
     advancedDesc = "This Magic Word will change the maximum amount of laff points the target has to whichever value " \
                    "you specify. You are only allowed to specify a value between 15 and 137 laff points."
+    accessLevel = 'DEVELOPER'
     execLocation = MagicWordConfig.EXEC_LOC_SERVER
     arguments = [("maxhp", int, True)]
 
@@ -224,6 +226,8 @@ class ToggleOobe(MagicWord):
     advancedDesc = "This Magic Word will toggle what is known as 'Out Of Body Experience' Mode, hence the name " \
                    "'Oobe'. When this mode is active, you are able to move the camera around with your mouse- " \
                    "though your camera will still follow your Toon."
+    administrative = True
+    accessLevel = 'MODERATOR'
     execLocation = MagicWordConfig.EXEC_LOC_CLIENT
 
     def handleWord(self, invoker, avId, toon, *args):
@@ -235,6 +239,8 @@ class ToggleRun(MagicWord):
     desc = "Toggles run mode, which gives you a faster running speed."
     advancedDesc = "This Magic Word will toggle Run Mode. When this mode is active, the target can run around at a " \
                    "very fast speed."
+    administrative = True
+    accessLevel = 'MODERATOR'
     execLocation = MagicWordConfig.EXEC_LOC_CLIENT
 
     def handleWord(self, invoker, avId, toon, *args):
@@ -288,6 +294,7 @@ class Inventory(MagicWord):
     # by default restock the inventory
     aliases = ['gags', 'inv']
     desc = 'This allows you to modify your inventory in various ways.'
+    accessLevel = 'DEVELOPER'
     execLocation = MagicWordConfig.EXEC_LOC_SERVER
     arguments = [("command", str, False, ''), ("track", str, False, ""), ("level", int, False, 0), ("amount", int, False, 0)]
     def handleWord(self, invoker, avId, toon, *args):
@@ -309,6 +316,7 @@ class SOS(MagicWord):
     aliases = ['addsos']
     desc = 'Gives you SOS cards by name or NPC ID, with an optional amount.'
     advancedDesc = 'Use sos Mr. Freeze 5 or sos 3137 5. Amount defaults to 1. Names ignore case, spaces, and punctuation. Normal SOS inventory limits apply.'
+    accessLevel = 'DEVELOPER'
     execLocation = MagicWordConfig.EXEC_LOC_SERVER
     affectRange = [MagicWordConfig.AFFECT_SELF]
     # Keep the entire input together so card names can contain spaces.
@@ -356,6 +364,7 @@ class SetPinkSlips(MagicWord):
     # default is 255
     aliases = ["pinkslips", "fires", 'setfires']
     desc = "Gives the target toon the specified amount of pink slips."
+    accessLevel = 'DEVELOPER'
     execLocation = MagicWordConfig.EXEC_LOC_SERVER
     arguments = [("amount", int, False, 255)]
 
@@ -366,6 +375,7 @@ class SetPinkSlips(MagicWord):
 class AbortMinigame(MagicWord):
     aliases = ["exitgame", "exitminigame", "quitgame", "quitminigame", "skipgame", "skipminigame"]
     desc = "Aborts an ongoing minigame."
+    accessLevel = 'DEVELOPER'
     execLocation = MagicWordConfig.EXEC_LOC_CLIENT
     arguments = []
 
@@ -376,6 +386,7 @@ class AbortMinigame(MagicWord):
 class SkipMiniGolfHole(MagicWord):
     aliases = ["skipgolfhole", "skipgolf", "skiphole"]
     desc = "Skips the current golf hole."
+    accessLevel = 'DEVELOPER'
     execLocation = MagicWordConfig.EXEC_LOC_SERVER
     arguments = []
 
@@ -400,6 +411,7 @@ class SkipMiniGolfHole(MagicWord):
 class AbortGolfCourse(MagicWord):
     aliases = ["abortminigolf", "abortgolf", "abortcourse", "leavegolf", "leavecourse"]
     desc = "Aborts the current golf course."
+    accessLevel = 'DEVELOPER'
     execLocation = MagicWordConfig.EXEC_LOC_SERVER
     arguments = []
 
@@ -421,6 +433,7 @@ class AbortGolfCourse(MagicWord):
 class Minigame(MagicWord):
     aliases = ["mg"]
     desc = "Teleport to or request the next trolley minigame."
+    accessLevel = 'DEVELOPER'
     execLocation = MagicWordConfig.EXEC_LOC_SERVER
     arguments = [("command", str, True), ("minigame", str, False, ''), ("difficulty", float, False, 0)]
 
@@ -499,6 +512,7 @@ class Minigame(MagicWord):
 class Quests(MagicWord):
     aliases = ["quest", "tasks", "task", "toontasks"]
     desc = "Quest manupliation"
+    accessLevel = 'DEVELOPER'
     execLocation = MagicWordConfig.EXEC_LOC_SERVER
     arguments = [("command", str, True), ("index", int, False, -1)]
 
@@ -522,6 +536,7 @@ class Quests(MagicWord):
 
 class Factory(MagicWord):
     desc = "Quickly start a Sellbot Factory."
+    accessLevel = 'DEVELOPER'
     execLocation = MagicWordConfig.EXEC_LOC_SERVER
     arguments = [('sideEnterace', int, False, 0)]
 
@@ -536,6 +551,7 @@ class Factory(MagicWord):
 class BossBattle(MagicWord):
     aliases = ["boss"]
     desc = "Create a new or manupliate the current boss battle."
+    accessLevel = 'DEVELOPER'
     execLocation = MagicWordConfig.EXEC_LOC_SERVER
     arguments = [("command", str, True), ("type", str, False, ""), ("start", int, False, 1)]
 
@@ -693,6 +709,8 @@ class BossBattle(MagicWord):
 class GlobalTeleport(MagicWord):
     aliases = ["globaltp", "tpaccess"]
     desc = "Enables teleport access to all zones."
+    administrative = True
+    accessLevel = 'MODERATOR'
     execLocation = MagicWordConfig.EXEC_LOC_SERVER
 
     def handleWord(self, invoker, avId, toon, *args):
@@ -704,6 +722,8 @@ class GlobalTeleport(MagicWord):
 class Teleport(MagicWord):
     aliases = ["tp", "goto"]
     desc = "Teleport to a specified zone."
+    administrative = True
+    accessLevel = 'MODERATOR'
     execLocation = MagicWordConfig.EXEC_LOC_SERVER
     arguments = [("zoneName", str, False, '')]
 
@@ -740,6 +760,9 @@ class Teleport(MagicWord):
 class ToggleSleep(MagicWord):
     aliases = ["sleep", "nosleep", "neversleep", "togglesleeping", "insomnia"]
     desc = "Toggles sleeping for the target."
+    administrative = True
+    accessLevel = 'MODERATOR'
+    affectRange = [MagicWordConfig.AFFECT_SELF]
     execLocation = MagicWordConfig.EXEC_LOC_SERVER
 
     def handleWord(self, invoker, avId, toon, *args):
@@ -749,6 +772,7 @@ class ToggleSleep(MagicWord):
 class ToggleImmortal(MagicWord):
     aliases = ["immortal", "invincible", "invulnerable"]
     desc = "Toggle immortal mode. This makes the Toon immune to damage."
+    accessLevel = 'DEVELOPER'
     execLocation = MagicWordConfig.EXEC_LOC_SERVER
 
     def handleWord(self, invoker, avId, toon, *args):
@@ -758,6 +782,9 @@ class ToggleImmortal(MagicWord):
 class ToggleGhost(MagicWord):
     aliases = ["ghost", "invisible", "spy"]
     desc = "Toggle ghost mode."
+    administrative = True
+    accessLevel = 'MODERATOR'
+    affectRange = [MagicWordConfig.AFFECT_SELF]
     execLocation = MagicWordConfig.EXEC_LOC_SERVER
 
     def handleWord(self, invoker, avId, toon, *args):
@@ -767,24 +794,61 @@ class ToggleGhost(MagicWord):
     
 class SetGM(MagicWord):
     aliases = ["icon", "seticon", "gm", "gmicon", "setgmicon"]
-    desc = "Sets the GM icon on the target."
+    desc = "Toggles or sets the staff indicator icon (off/on/1-4)."
+    advancedDesc = "Use ~gm to toggle your staff icon on/off (undercover). Admins may pass 1 (Admin), 2 (Developer), 3 (Community Staff), 4 (Official Staff / GC), or target another Toon."
+    administrative = True
+    accessLevel = 'MODERATOR'
     execLocation = MagicWordConfig.EXEC_LOC_SERVER
-    arguments = [("iconRequest", int, False, 0),]
+    arguments = [("iconRequest", str, False, "")]
 
     def handleWord(self, invoker, avId, toon, *args):
-        from toontown.toonbase import TTLocalizer
+        from toontown.toonbase import ToontownGlobals
 
-        iconRequest = args[0]
-        if iconRequest > len(TTLocalizer.GM_NAMES) or iconRequest < 0:
-            return "Invalid GM icon ID!"
-        
-        toon.b_setGM(0) # Reset it first, otherwise the Toon keeps the old icon, but the name still changes.
+        isAdmin = invoker.getAccessLevel() >= OTPGlobals.AccessLevelName2Int['ADMIN']
+        if toon != invoker and not isAdmin:
+            return "Only Admins can change another Toon's staff icon!"
+
+        defaultGM = ToontownGlobals.getDefaultGMForAccessLevel(toon.getAccessLevel())
+        arg = (args[0] or '').strip().lower()
+
+        if arg == '':
+            if toon.isGM():
+                iconRequest = 0
+            elif defaultGM:
+                iconRequest = defaultGM
+            else:
+                return f"{toon.getName()} has no default staff icon for their access level."
+        elif arg in ('0', 'off', 'none', 'hide', 'clear'):
+            iconRequest = 0
+        elif arg in ('on', 'default', 'show', 'reset'):
+            if not defaultGM:
+                return f"{toon.getName()} has no default staff icon for their access level."
+            iconRequest = defaultGM
+        elif arg in ToontownGlobals.GM_ICON_ALIASES:
+            iconRequest = ToontownGlobals.GM_ICON_ALIASES[arg]
+        else:
+            try:
+                iconRequest = int(arg)
+            except ValueError:
+                return "Invalid GM icon! Use off, on, 1 (Admin), 2 (Developer), 3 (Community Staff), or 4 (Official Staff)."
+
+        if iconRequest < 0 or iconRequest > len(ToontownGlobals.GM_ICON_INFO):
+            return "Invalid GM icon ID! Valid values: 0 (off) to %d." % len(ToontownGlobals.GM_ICON_INFO)
+
+        if not isAdmin and iconRequest != 0 and iconRequest != defaultGM:
+            return "You can only toggle your own role's staff icon on or off!"
+
         toon.b_setGM(iconRequest)
-        return f"GM icon set to {iconRequest} for {toon.getName()}"
+        if iconRequest == 0:
+            return f"Staff icon hidden (undercover) for {toon.getName()}."
+        info = ToontownGlobals.getGMProfileInfo(iconRequest - 1)
+        label = info[2] if info else str(iconRequest)
+        return f"Staff icon set to {label} ({iconRequest}) for {toon.getName()}."
     
 class SetMaxCarry(MagicWord):
     aliases = ["gagpouch", "pouch", "gagcapacity"]
     desc = "Set a Toon's gag pouch size."
+    accessLevel = 'DEVELOPER'
     execLocation = MagicWordConfig.EXEC_LOC_SERVER
     arguments = [("pouchSize", int, True)]
 
@@ -800,6 +864,7 @@ class SetMaxCarry(MagicWord):
 class ToggleInstantKill(MagicWord):
     aliases = ["instantkill", "instakill"]
     desc = "Toggle the ability to instantly kill a Cog with any gag."
+    accessLevel = 'DEVELOPER'
     execLocation = MagicWordConfig.EXEC_LOC_SERVER
 
     def handleWord(self, invoker, avId, toon, *args):
@@ -809,6 +874,8 @@ class ToggleInstantKill(MagicWord):
 class Fireworks(MagicWord):
     aliases = ["firework"]
     desc = "Starts a firework show."
+    accessLevel = 'MODERATOR'
+    affectRange = [MagicWordConfig.AFFECT_SELF]
     execLocation = MagicWordConfig.EXEC_LOC_SERVER
     arguments = [("name", str, False, "newyear"), ("hood", str, False, "")]
 
@@ -877,6 +944,7 @@ class Fireworks(MagicWord):
 class SetMoney(MagicWord):
     aliases = ["beans", "money"]
     desc = "Sets the jelly beans a toon carries (up to their jar)."
+    accessLevel = 'DEVELOPER'
     execLocation = MagicWordConfig.EXEC_LOC_SERVER
     arguments = [("amount", int, True)]
 
@@ -889,6 +957,7 @@ class SetMoney(MagicWord):
 class SetBankMoney(MagicWord):
     aliases = ["bank", "bankmoney"]
     desc = "Sets the jelly beans in a toon's bank (up to its size)."
+    accessLevel = 'DEVELOPER'
     execLocation = MagicWordConfig.EXEC_LOC_SERVER
     arguments = [("amount", int, True)]
 
@@ -902,6 +971,8 @@ class Holiday(MagicWord):
     aliases = ["startholiday", "endholiday"]
     desc = "Turns a holiday on or off in this district until the server restarts (auto: back to the calendar)."
     advancedDesc = "Use the holiday's id from ToontownGlobals, e.g. 13 Trick-or-Treat, 57 Winter Caroling, 2 New Year's fireworks, 3 Halloween invasions."
+    administrative = True
+    accessLevel = 'ADMIN'
     execLocation = MagicWordConfig.EXEC_LOC_SERVER
     affectRange = [MagicWordConfig.AFFECT_SELF]
     arguments = [("holidayId", int, True), ("onOffAuto", str, False, "on")]
@@ -918,6 +989,8 @@ class CogTakeover(MagicWord):
     aliases = ["takeoverevent"]
     desc = "Starts (or ends) the Cog takeover event in one playground: every idle toon building on its streets becomes a Cog building for 90 minutes."
     advancedDesc = "~takeoverevent on <playground> / off / status. Playgrounds: ttc, dd, dg, mml, tb, ddl, or all. status shows floors cleared, buildings, top toons. Runs in this district only; the buildings are given back when it ends."
+    administrative = True
+    accessLevel = 'ADMIN'
     execLocation = MagicWordConfig.EXEC_LOC_SERVER
     affectRange = [MagicWordConfig.AFFECT_SELF]
     arguments = [("onOff", str, False, "on"), ("playground", str, False, "")]
@@ -950,6 +1023,8 @@ class SillyPhase(MagicWord):
     aliases = ["sillymeter", "setphase"]
     desc = "Moves a phased holiday (the Silly Meter by default) to a phase in this district, until its next phase date."
     advancedDesc = "Turn the holiday on first (~holiday 60). Ids: 60 Silly Meter, 58 Hydrant Zero, 61 Mailbox Zero, 62 Trashcan Zero, 64-66 street props in battle."
+    administrative = True
+    accessLevel = 'ADMIN'
     execLocation = MagicWordConfig.EXEC_LOC_SERVER
     affectRange = [MagicWordConfig.AFFECT_SELF]
     arguments = [("phase", int, True), ("holidayId", int, False, 60)]
@@ -967,6 +1042,8 @@ class SillyPhase(MagicWord):
 class Invasion(MagicWord):
     aliases = ["startinvasion", "stopinvasion", "endinvasion"]
     desc = "Starts a cog invasion in this district (or stops one: ~invasion stop)."
+    administrative = True
+    accessLevel = 'ADMIN'
     execLocation = MagicWordConfig.EXEC_LOC_SERVER
     affectRange = [MagicWordConfig.AFFECT_SELF]
     arguments = [("cog", str, False, "random"), ("count", int, False, 1000), ("skeleton", int, False, 0)]
@@ -994,6 +1071,7 @@ class Invasion(MagicWord):
 class RentCannons(MagicWord):
     aliases = ["cannons", "estatecannons"]
     desc = "Gives a toon's estate the cannon rental (with the target and flying treasures) for some minutes."
+    accessLevel = 'DEVELOPER'
     execLocation = MagicWordConfig.EXEC_LOC_SERVER
     arguments = [("minutes", int, False, 60)]
 
@@ -1011,6 +1089,7 @@ class RentCannons(MagicWord):
 class UnlockEmotes(MagicWord):
     aliases = ["emotes", "allemotes"]
     desc = "Unlocks every emote for a toon."
+    accessLevel = 'MODERATOR'
     execLocation = MagicWordConfig.EXEC_LOC_SERVER
 
     def handleWord(self, invoker, avId, toon, *args):
@@ -1021,6 +1100,7 @@ class UnlockEmotes(MagicWord):
 class SetCheesyEffect(MagicWord):
     aliases = ["cheesy", "cheesyeffect"]
     desc = "Gives a toon a cheesy effect (0 normal, 1 big head, 2 small head, ... 12 pumpkin, 14 snowman) for some minutes."
+    accessLevel = 'MODERATOR'
     execLocation = MagicWordConfig.EXEC_LOC_SERVER
     arguments = [("effect", int, True), ("minutes", int, False, 60)]
 
@@ -1033,6 +1113,7 @@ class SetCheesyEffect(MagicWord):
 class PartyNow(MagicWord):
     aliases = ["startpartynow"]
     desc = "Lets a toon's planned party start right away (to test parties)."
+    accessLevel = 'MODERATOR'
     execLocation = MagicWordConfig.EXEC_LOC_SERVER
 
     def handleWord(self, invoker, avId, toon, *args):
@@ -1053,6 +1134,8 @@ class PartyNow(MagicWord):
 class EndParty(MagicWord):
     aliases = ["stopparty"]
     desc = "Ends the party a toon is hosting in this district."
+    administrative = True
+    accessLevel = 'MODERATOR'
     execLocation = MagicWordConfig.EXEC_LOC_SERVER
 
     def handleWord(self, invoker, avId, toon, *args):
@@ -1063,6 +1146,7 @@ class SpawnFieldOffice(MagicWord):
     aliases = ["spawnfo", "fieldoffice", "spawncogdo"]
     desc = "Spawns a Lawbot or Sellbot Field Office on a street building in your current street."
     advancedDesc = "~spawnfo [l|s] [block]. Defaults to a Lawbot ('l') Field Office on a random toon building."
+    accessLevel = 'DEVELOPER'
     execLocation = MagicWordConfig.EXEC_LOC_SERVER
     affectRange = [MagicWordConfig.AFFECT_SELF]
     arguments = [("dept", str, False, "l"), ("block", int, False, 0)]
@@ -1109,6 +1193,7 @@ class SpawnFieldOffice(MagicWord):
 class SkipCogdoGame(MagicWord):
     aliases = ["skipcogdo", "endcogdogame", "endgame"]
     desc = "Skips the active Field Office minigame and advances to the Barrel Room / next floor."
+    accessLevel = 'DEVELOPER'
     execLocation = MagicWordConfig.EXEC_LOC_SERVER
     affectRange = [MagicWordConfig.AFFECT_SELF]
 
@@ -1147,6 +1232,7 @@ def _findToonEstate(air, toon):
 class GrowGarden(MagicWord):
     aliases = ["growtrees", "growplants", "maxgarden"]
     desc = "Waters, un-wilts, and fully grows every gag tree and plant in a toon's garden."
+    accessLevel = 'DEVELOPER'
     execLocation = MagicWordConfig.EXEC_LOC_SERVER
 
     def handleWord(self, invoker, avId, toon, *args):
@@ -1173,6 +1259,7 @@ class GrowGarden(MagicWord):
 class GardenEpoch(MagicWord):
     aliases = ["growday", "nextdaygarden"]
     desc = "Advances a toon's garden by N daily growth epochs (default 1)."
+    accessLevel = 'DEVELOPER'
     execLocation = MagicWordConfig.EXEC_LOC_SERVER
     arguments = [("days", int, False, 1)]
 
@@ -1191,6 +1278,7 @@ class GardenEpoch(MagicWord):
 class GardenTools(MagicWord):
     aliases = ["setshovel", "setcan"]
     desc = "Sets a toon's shovel and watering can levels (0-3, defaults to 3 3)."
+    accessLevel = 'DEVELOPER'
     execLocation = MagicWordConfig.EXEC_LOC_SERVER
     arguments = [("shovel", int, False, 3), ("can", int, False, 3)]
 
@@ -1211,6 +1299,7 @@ class GardenTools(MagicWord):
 class GardenInfo(MagicWord):
     aliases = ["treestatus", "gardenstatus"]
     desc = "Prints diagnostic info for each gag tree in a toon's garden."
+    accessLevel = 'DEVELOPER'
     execLocation = MagicWordConfig.EXEC_LOC_SERVER
 
     def handleWord(self, invoker, avId, toon, *args):
@@ -1236,6 +1325,93 @@ class GardenInfo(MagicWord):
         if len(lines) == 1:
             lines.append("No gag trees planted.")
         return " | ".join(lines)
+
+
+class AccessLevel(MagicWord):
+    aliases = ["access", "whoami"]
+    desc = "Shows a Toon's access level and current staff indicator status."
+    administrative = True
+    accessLevel = 'MODERATOR'
+    execLocation = MagicWordConfig.EXEC_LOC_SERVER
+
+    def handleWord(self, invoker, avId, toon, *args):
+        from toontown.toonbase import ToontownGlobals
+
+        level = toon.getAccessLevel()
+        levelName = OTPGlobals.AccessLevelInt2Name.get(level, 'UNKNOWN')
+        displayName = OTPGlobals.AccessLevelDebug2Name.get(levelName, str(level))
+        gmVal = toon.getGM() if hasattr(toon, 'getGM') else 0
+        if gmVal > 0:
+            info = ToontownGlobals.getGMProfileInfo(gmVal - 1)
+            badge = f"{info[2]} ({gmVal})" if info else str(gmVal)
+        else:
+            badge = "hidden/none"
+        return f"{toon.getName()}: {displayName} ({levelName} = {level}), staff icon: {badge}."
+
+
+class Help(MagicWord):
+    aliases = ["magicwords", "words", "commands"]
+    desc = "Lists available Magic Words for your access level, or shows details for one word."
+    administrative = True
+    accessLevel = 'MODERATOR'
+    affectRange = [MagicWordConfig.AFFECT_SELF]
+    execLocation = MagicWordConfig.EXEC_LOC_SERVER
+    arguments = [("word", str, False, "")]
+
+    def handleWord(self, invoker, avId, toon, *args):
+        query = (args[0] or '').strip().lower()
+        invokerLevel = invoker.getAccessLevel()
+
+        if query:
+            info = magicWordIndex.get(query)
+            if not info:
+                return f"Unknown Magic Word '{query}'."
+            reqName = info['access']
+            reqLevel = OTPGlobals.AccessLevelName2Int.get(reqName, 400)
+            if invokerLevel < reqLevel:
+                return f"You do not have access to '{query}' (requires {reqName})."
+            aliasList = ', '.join(info['aliases'])
+            example = (' ' + info['example'].strip()) if info['example'].strip() else ''
+            return f"~{info['aliases'][0]}{example} [{reqName}] - {info['desc']} (aliases: {aliasList})"
+
+        seen = set()
+        grouped = collections.OrderedDict([
+            ('MODERATOR', []),
+            ('DEVELOPER', []),
+            ('ADMIN', []),
+            ('SYSTEM_ADMIN', []),
+        ])
+        for info in magicWordIndex.values():
+            cname = info['classname']
+            if cname in seen or info['hidden']:
+                continue
+            seen.add(cname)
+            reqName = info['access']
+            reqLevel = OTPGlobals.AccessLevelName2Int.get(reqName, 400)
+            if invokerLevel < reqLevel:
+                continue
+            primary = info['aliases'][1] if len(info['aliases']) > 1 else info['aliases'][0]
+            grouped.setdefault(reqName, []).append(primary)
+
+        parts = []
+        for tier, names in grouped.items():
+            if names:
+                label = OTPGlobals.AccessLevelDebug2Name.get(tier, tier)
+                parts.append(f"{label}: " + ', '.join(sorted(names)))
+        return ' | '.join(parts) if parts else "No Magic Words available."
+
+
+class AvatarPanel(MagicWord):
+    aliases = ["panel", "mypanel", "profile", "myprofile"]
+    desc = "Toggles your own Toon avatar panel."
+    administrative = True
+    accessLevel = 'MODERATOR'
+    affectRange = [MagicWordConfig.AFFECT_SELF]
+    execLocation = MagicWordConfig.EXEC_LOC_CLIENT
+
+    def handleWord(self, invoker, avId, toon, *args):
+        base.localAvatar.toggleOwnAvatarPanel()
+        return "Toggled your avatar panel."
 
 
 # Instantiate all classes defined here to register them.

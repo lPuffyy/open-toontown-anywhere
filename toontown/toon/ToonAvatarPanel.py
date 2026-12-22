@@ -13,6 +13,7 @@ from toontown.toonbase import TTLocalizer
 from toontown.friends import ToontownFriendSecret
 from . import ToonAvatarDetailPanel
 from . import AvatarPanelBase
+from . import StaffBadgeGui
 from toontown.toontowngui import TTDialog
 from otp.otpbase import OTPGlobals
 
@@ -41,6 +42,7 @@ class ToonAvatarPanel(AvatarPanelBase.AvatarPanelBase):
             self.playerInfo = base.cr.playerFriendsManager.playerId2Info.get(playerId)
 
         self.laffMeter = None
+        self.staffBadge = None
         wantsLaffMeter = hasattr(avatar, 'hp')
 
         if not hasattr(avatar, 'style'):
@@ -296,6 +298,16 @@ class ToonAvatarPanel(AvatarPanelBase.AvatarPanelBase):
 
         self.__makeBoardingGui()
         self.__makePetGui(avatar)
+        self.__updateStaffBadge()
+
+        if self.avId == base.localAvatar.doId:
+            self.friendButton['state'] = DGG.DISABLED
+            self.goToButton['state'] = DGG.DISABLED
+            self.whisperButton['state'] = DGG.DISABLED
+            self.secretsButton['state'] = DGG.DISABLED
+            self.ignoreButton['state'] = DGG.DISABLED
+            if hasattr(self, 'reportButton'):
+                self.reportButton['state'] = DGG.DISABLED
 
         self.__checkGroupStatus()
 
@@ -318,6 +330,7 @@ class ToonAvatarPanel(AvatarPanelBase.AvatarPanelBase):
         self.accept('updateLaffMeter', self.__updateLaffMeter)
 
         self.accept('updateGroupStatus', self.__checkGroupStatus)
+        self.accept('toonGMChanged-%d' % self.avId, self.__handleGMChanged)
 
         self.frame.show()
         messenger.send('avPanelDone')
@@ -373,7 +386,11 @@ class ToonAvatarPanel(AvatarPanelBase.AvatarPanelBase):
         del self.headModel
         base.localAvatar.obscureFriendsListButton(-1)
         self.laffMeter = None
+        if self.staffBadge is not None:
+            StaffBadgeGui.destroyStaffBadge(self.staffBadge)
+            self.staffBadge = None
         self.ignore('updateLaffMeter')
+        self.ignore('toonGMChanged-%d' % self.avId)
         self.ignoreAll()
         if hasattr(self.avatar, 'bFake') and self.avatar.bFake:
             self.avatar.delete()
@@ -438,6 +455,7 @@ class ToonAvatarPanel(AvatarPanelBase.AvatarPanelBase):
         if newAvatar:
             self.avatar = newAvatar
         self.__updateLaffMeter(avatar, avatar.hp, avatar.maxHp)
+        self.__updateStaffBadge()
         self.__checkGroupStatus()
 
     def __updateLaffMeter(self, avatar, hp, maxHp):
@@ -447,6 +465,28 @@ class ToonAvatarPanel(AvatarPanelBase.AvatarPanelBase):
         self.laffMeter.show()
         self.healthText.show()
         return
+
+    def __updateGroupFramePos(self):
+        if getattr(self, 'groupFrame', None) is not None:
+            self.groupFrame.setZ(-0.695 if self.staffBadge is not None else -0.61)
+
+    def __updateStaffBadge(self):
+        if self.staffBadge is not None:
+            StaffBadgeGui.destroyStaffBadge(self.staffBadge)
+            self.staffBadge = None
+        avatar = base.cr.doId2do.get(self.avId) or self.avatar
+        if avatar is not None and getattr(avatar, 'isGM', None) and avatar.isGM():
+            gmType = avatar.getGMType() if getattr(avatar, 'getGMType', None) else None
+            self.staffBadge = StaffBadgeGui.createStaffBadge(
+                self.frame,
+                gmType,
+                pos=(0.0125, 0, -0.495),
+                scale=1.0,
+            )
+        self.__updateGroupFramePos()
+
+    def __handleGMChanged(self, _gmValue=0):
+        self.__updateStaffBadge()
 
     def __makeLaffMeter(self, avatar):
         self.laffMeter = LaffMeter.LaffMeter(avatar.style, avatar.hp, avatar.maxHp)
@@ -510,6 +550,9 @@ class ToonAvatarPanel(AvatarPanelBase.AvatarPanelBase):
 
     def __checkGroupStatus(self):
         self.groupFrame.hide()
+        self.__updateGroupFramePos()
+        if self.avId == localAvatar.doId:
+            return
         if hasattr(self, 'avatar'):
             if self.avatar and hasattr(self.avatar, 'getZoneId') and localAvatar.getZoneId() == self.avatar.getZoneId():
                 if localAvatar.boardingParty:
