@@ -2755,7 +2755,7 @@ class DistributedToon(DistributedPlayer.DistributedPlayer, Toon.Toon, Distribute
         return newText
 
     def toonUp(self, hpGained, hasInteractivePropBonus = False):
-        if self.hp == None or self.maxHp == None or hpGained < 0:
+        if self.hp is None or self.maxHp is None or hpGained < 0:
             return
         oldHp = self.hp
         if self.hp + hpGained <= 0:
