@@ -1134,6 +1134,110 @@ class SkipCogdoGame(MagicWord):
         return "You are not inside a Field Office."
 
 
+def _findToonEstate(air, toon):
+    estate = air.estateMgr.estate.get(toon.doId)
+    if estate is None:
+        return (None, None)
+    for idx in range(len(estate.idList)):
+        if estate.idList[idx] == toon.doId:
+            return (estate, idx)
+    return (estate, None)
+
+
+class GrowGarden(MagicWord):
+    aliases = ["growtrees", "growplants", "maxgarden"]
+    desc = "Waters, un-wilts, and fully grows every gag tree and plant in a toon's garden."
+    execLocation = MagicWordConfig.EXEC_LOC_SERVER
+
+    def handleWord(self, invoker, avId, toon, *args):
+        estate, ownerIndex = _findToonEstate(self.air, toon)
+        if estate is None:
+            return f"Visit {toon.getName()}'s estate first so their garden is loaded."
+        if ownerIndex is None or ownerIndex >= len(estate.gardenTable):
+            return f"Could not find a garden slot for {toon.getName()}."
+
+        grown = 0
+        for obj in estate.gardenTable[ownerIndex]:
+            if not obj or not getattr(obj, 'occupied', False):
+                continue
+            if hasattr(obj, 'maxWaterLevel') and hasattr(obj, 'b_setWaterLevel'):
+                obj.b_setWaterLevel(obj.maxWaterLevel)
+            if hasattr(obj, '_applyInstantGrowth'):
+                obj._applyInstantGrowth()
+                grown += 1
+        estate.b_setItems(ownerIndex, estate.getItems(ownerIndex))
+        estate.updateToonBonusLevels(ownerIndex)
+        return f"Fully grew {grown} plant(s) in {toon.getName()}'s garden."
+
+
+class GardenEpoch(MagicWord):
+    aliases = ["growday", "nextdaygarden"]
+    desc = "Advances a toon's garden by N daily growth epochs (default 1)."
+    execLocation = MagicWordConfig.EXEC_LOC_SERVER
+    arguments = [("days", int, False, 1)]
+
+    def handleWord(self, invoker, avId, toon, *args):
+        estate, ownerIndex = _findToonEstate(self.air, toon)
+        if estate is None:
+            return f"Visit {toon.getName()}'s estate first so their garden is loaded."
+        if ownerIndex is None or ownerIndex >= len(estate.gardenTable):
+            return f"Could not find a garden slot for {toon.getName()}."
+
+        days = max(1, min(30, args[0]))
+        estate.doEpochNow(onlyForThisToonIndex=ownerIndex, numEpoch=days)
+        return f"Advanced {toon.getName()}'s garden by {days} day(s)."
+
+
+class GardenTools(MagicWord):
+    aliases = ["setshovel", "setcan"]
+    desc = "Sets a toon's shovel and watering can levels (0-3, defaults to 3 3)."
+    execLocation = MagicWordConfig.EXEC_LOC_SERVER
+    arguments = [("shovel", int, False, 3), ("can", int, False, 3)]
+
+    def handleWord(self, invoker, avId, toon, *args):
+        from toontown.estate import GardenGlobals
+
+        maxShovel = max(GardenGlobals.ShovelAttributes.keys())
+        maxCan = max(GardenGlobals.WateringCanAttributes.keys())
+        shovel = max(0, min(maxShovel, args[0]))
+        can = max(0, min(maxCan, args[1]))
+        toon.b_setShovel(shovel)
+        toon.b_setShovelSkill(0)
+        toon.b_setWateringCan(can)
+        toon.b_setWateringCanSkill(0)
+        return f"Set {toon.getName()}'s shovel to {shovel} and watering can to {can}."
+
+
+class GardenInfo(MagicWord):
+    aliases = ["treestatus", "gardenstatus"]
+    desc = "Prints diagnostic info for each gag tree in a toon's garden."
+    execLocation = MagicWordConfig.EXEC_LOC_SERVER
+
+    def handleWord(self, invoker, avId, toon, *args):
+        estate, ownerIndex = _findToonEstate(self.air, toon)
+        if estate is None:
+            return f"Visit {toon.getName()}'s estate first so their garden is loaded."
+        if ownerIndex is None or ownerIndex >= len(estate.gardenTable):
+            return f"Could not find a garden slot for {toon.getName()}."
+
+        zoneOwner = self.air.estateMgr.zone2owner.get(estate.zoneId)
+        lines = [f"Estate zone={estate.zoneId} zoneOwner={zoneOwner} you={toon.doId} idx={ownerIndex}"]
+        for obj in estate.gardenTable[ownerIndex]:
+            if not obj or not getattr(obj, 'occupied', False):
+                continue
+            if not hasattr(obj, 'gagTrack') or not hasattr(obj, 'gagLevel'):
+                continue
+            lines.append(
+                f"plot={obj.plot} t={obj.gagTrack} l={obj.gagLevel} "
+                f"g={obj.getGrowthLevel()}/{obj.growthThresholds[2]} w={obj.getWaterLevel()} "
+                f"wilt={obj.isWilted()} fruit={obj.isFruiting()} bonus={obj.hasGagBonus()} "
+                f"busy={obj.getInteractingToon()}"
+            )
+        if len(lines) == 1:
+            lines.append("No gag trees planted.")
+        return " | ".join(lines)
+
+
 # Instantiate all classes defined here to register them.
 # A bit hacky, but better than the old system
 for item in list(globals().values()):
