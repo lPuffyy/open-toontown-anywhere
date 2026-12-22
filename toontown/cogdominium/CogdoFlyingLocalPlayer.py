@@ -272,8 +272,8 @@ class CogdoFlyingLocalPlayer(CogdoFlyingPlayer):
             if fanVel[2] > 0.0:
                 fanVel[2] = 0.0
 
-    def _isNodePathStashedOrHidden(self, np):
-        if np.isEmpty() or np.isHidden():
+    def _isNodePathStashed(self, np):
+        if np.isEmpty():
             return True
         cur = np
         while not cur.isEmpty():
@@ -688,7 +688,7 @@ class CogdoFlyingLocalPlayer(CogdoFlyingPlayer):
             self._clearCeilingVelocity()
         toonPos = Vec3(clamp(toonPos[0], self._levelBounds[0][0], self._levelBounds[0][1]), clamp(toonPos[1], self._levelBounds[1][0], self._levelBounds[1][1]), clamp(toonPos[2], self._levelBounds[2][0], self._levelBounds[2][1]))
         if self._activeCeilingColls:
-            stale = [np for np in self._activeCeilingColls if self._isNodePathStashedOrHidden(np)]
+            stale = [np for np in self._activeCeilingColls if self._isNodePathStashed(np)]
             if stale:
                 for np in stale:
                     del self._activeCeilingColls[np]
