@@ -26,8 +26,6 @@ class CogdoInterior(Place.Place):
           'walk']),
          State.State('battle', self.enterBattle, self.exitBattle, ['walk', 'died']),
          State.State('crane', self.enterCrane, self.exitCrane, ['walk',
-          'Game',
-          'stopped',
           'battle',
           'finalBattle',
           'died',
@@ -87,13 +85,13 @@ class CogdoInterior(Place.Place):
         del self.parentFSM
         del self.fsm
         self.ignoreAll()
-        ModelPool.garbageCollect()
-        TexturePool.garbageCollect()
         self.townBattle.unload()
         self.townBattle.cleanup()
         del self.townBattle
         for i in range(1, 3):
             Suit.unloadSuits(i)
+        ModelPool.garbageCollect()
+        TexturePool.garbageCollect()
 
     def setState(self, state, battleEvent = None):
         if battleEvent:
