@@ -7,8 +7,9 @@ from panda3d.core import ConfigVariableDouble
 from toontown.toonbase.ToontownBattleGlobals import getInvasionMultiplier
 from functools import reduce
 MeritMultiplier = 0.5
-# CHG-01: every merit, Cog Buck, Jury Notice and Stock Option is earned at 2x; set to 1.0 for the original rate.
-BaselineMeritMultiplier = ConfigVariableDouble('merit-baseline-multiplier', 2.0)
+# CHG-01/CHG-02: every merit, Cog Buck, Jury Notice and Stock Option is earned at 2.5x
+# (equivalent to 2x earned with 20% fewer required) server-side; set to 1.0 for the original rate.
+BaselineMeritMultiplier = ConfigVariableDouble('merit-baseline-multiplier', 2.5)
 
 class PromotionManagerAI:
     notify = DirectNotifyGlobal.directNotify.newCategory('PromotionManagerAI')
@@ -58,14 +59,14 @@ class PromotionManagerAI:
                     else:
                         self.notify.debug('recoverMerits: virtual cog!')
 
+        actualCounted = [0,
+         0,
+         0,
+         0]
         if meritsRecovered != [0,
          0,
          0,
          0]:
-            actualCounted = [0,
-             0,
-             0,
-             0]
             merits = av.getCogMerits()
             for i in range(len(meritsRecovered)):
                 maxMerits = CogDisguiseGlobals.getTotalMerits(av, i)
@@ -77,9 +78,9 @@ class PromotionManagerAI:
                         actualCounted[i] = maxMerits - merits[i]
                         merits[i] = maxMerits
                     # else: already at/over the requirement: keep what they have, add nothing
-                    av.b_setCogMerits(merits)
 
             if reduce(lambda x, y: x + y, actualCounted):
+                av.b_setCogMerits(merits)
                 self.air.writeServerEvent('merits', avId, '%s|%s|%s|%s' % tuple(actualCounted))
                 self.notify.debug('recoverMerits: av %s recovered merits %s' % (avId, actualCounted))
-        return meritsRecovered
+        return actualCounted

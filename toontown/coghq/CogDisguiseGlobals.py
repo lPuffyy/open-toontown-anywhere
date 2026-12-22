@@ -325,8 +325,9 @@ MeritsPerLevel = ((100,
   2360,
   5500,
   0))
-# CHG-02: promotions need 20% fewer merits, Cog Bucks, Jury Notices and Stock Options than the original table.
-PromotionMeritScale = 0.8
+# Keep the original MeritsPerLevel table so client and server agree on promotion totals;
+# the 2.5x progression speed lives server-side in PromotionManagerAI.
+PromotionMeritScale = 1.0
 leftLegUpper = 1
 leftLegLower = 2
 leftLegFoot = 4
