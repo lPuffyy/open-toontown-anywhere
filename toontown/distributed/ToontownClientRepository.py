@@ -610,7 +610,12 @@ class ToontownClientRepository(OTPClientRepository.OTPClientRepository):
         self.handlerArgs = {'hoodId': hoodId,
          'zoneId': zoneId,
          'avId': avId}
-        if not __astron__:
+        if __astron__:
+            if hasattr(base, 'localAvatar') and base.localAvatar:
+                parentId = base.localAvatar.defaultShard
+                self.sendSetLocation(base.localAvatar.doId, parentId, OTPGlobals.QuietZone)
+                base.localAvatar.setLocation(parentId, OTPGlobals.QuietZone)
+        else:
             self.handler = self.handleTutorialQuestion
         self.__requestSkipTutorial(hoodId, zoneId, avId)
 
@@ -622,6 +627,8 @@ class ToontownClientRepository(OTPClientRepository.OTPClientRepository):
 
     def __handleSkipTutorialAnswered(self, hoodId, zoneId, avId, allOk):
         if allOk:
+            if hasattr(base, 'localAvatar') and base.localAvatar:
+                base.localAvatar.setTutorialAck(1)
             hoodId = self.handlerArgs['hoodId']
             zoneId = self.handlerArgs['zoneId']
             avId = self.handlerArgs['avId']

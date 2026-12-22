@@ -1696,8 +1696,12 @@ class OTPClientRepository(ClientRepositoryBase):
             self.gameFSM.request('playGame', [hoodId, zoneId, avId])
         elif ConfigVariableBool('force-tutorial', 1).value:
             if hasattr(self, 'skipTutorialRequest') and self.skipTutorialRequest:
-                self.gameFSM.request('playGame', [hoodId, zoneId, avId])
-                self.gameFSM.request('skipTutorialRequest', [hoodId, zoneId, avId])
+                self.skipTutorialRequest = False
+                if __astron__:
+                    self.gameFSM.request('skipTutorialRequest', [hoodId, zoneId, avId])
+                else:
+                    self.gameFSM.request('playGame', [hoodId, zoneId, avId])
+                    self.gameFSM.request('skipTutorialRequest', [hoodId, zoneId, avId])
             else:
                 self.gameFSM.request('tutorialQuestion', [hoodId, zoneId, avId])
         else:
