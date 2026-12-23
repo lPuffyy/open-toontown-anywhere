@@ -95,8 +95,8 @@ missing or invalid setting, means the default. The web server serves this file t
 
 ## Typed toon names
 
-When a player types a name, the server judges it itself (`otp/login/NameJudge.py`) and either accepts it on the spot or rejects it with the game's
-standard message. It checks the length (2 to 24 characters, at most 4 words), the game's own name rules, that it is not an NPC's name, a list of
+When a player types a name, the server first judges it itself (`otp/login/NameJudge.py`) and rejects what can never be a name with the game's
+standard message. A name that passes waits in the moderator panel (Names tab) until someone approves or rejects it. It checks the length (2 to 24 characters, at most 4 words), the game's own name rules, that it is not an NPC's name, a list of
 blocked words, and that no other toon already has the name. Every decision is written to the server log as a `typed-name` event.
 
 The blocked-word list is only a starter (kept ROT13-encoded so the repository does not spell the words out). Add your own to
