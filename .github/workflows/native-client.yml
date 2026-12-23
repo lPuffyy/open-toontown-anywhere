@@ -87,7 +87,7 @@ jobs:
           - os: ubuntu-latest
             plat: linux64
             ext: tar.gz
-          - os: macos-latest
+          - os: macos-15
             plat: macos-arm64
             ext: zip
     runs-on: ${{ matrix.os }}
