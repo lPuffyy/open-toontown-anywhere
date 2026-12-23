@@ -68,7 +68,7 @@ class PetZone:
             else:
                 suffixes.append((excitement, loneliness * .9, offset + loneliness * .1))
         self.changes.clear()
-        for brain, start in self.pets.items():
+        for brain, start in list(self.pets.items()):
             excitement, loneliness, offset = suffixes[-1 - start]
             self.pets[brain] = 0
             if brain.pet._closing:

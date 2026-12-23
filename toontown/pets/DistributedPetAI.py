@@ -606,10 +606,16 @@ class DistributedPetAI(DistributedSmoothNodeAI.DistributedSmoothNodeAI, PetLooke
             del self.mood
         if hasattr(self, 'traits'):
             del self.traits
-        for funcName in self.__funcsToDelete:
+        for funcName in getattr(self, '_DistributedPetAI__funcsToDelete', ()):
             self.__dict__.pop(funcName, None)
-        self.gaitFSM.requestFinalState()
-        self.unstickFSM.requestFinalState()
+        if hasattr(self, 'gaitFSM'):
+            if self.gaitFSM:
+                self.gaitFSM.requestFinalState()
+            del self.gaitFSM
+        if hasattr(self, 'unstickFSM'):
+            if self.unstickFSM:
+                self.unstickFSM.requestFinalState()
+            del self.unstickFSM
         self.ignoreAll()
 
     def delete(self):

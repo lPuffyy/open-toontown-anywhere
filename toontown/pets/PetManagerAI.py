@@ -241,8 +241,9 @@ class PetManagerAI(DirectObject):
                 self._backoff(avId, petId)
                 return
             if dclass.getName() != 'DistributedPet' or fields.get('setOwnerId', (0,))[0] != avId:
-                self.notify.warning('clearing invalid doodle %s from toon %s' % (petId, avId))
-                av.b_setPetId(0)
+                self.notify.warning('ignoring invalid doodle %s for toon %s (dclass=%s, owner=%s)'
+                                    % (petId, avId, dclass.getName(), fields.get('setOwnerId', (0,))[0]))
+                self._backoff(avId, petId)
                 return
             pet = self._generateWorldPet(avId, petId, zoneId, fields, av)
             self.pets[avId] = pet

@@ -109,8 +109,9 @@ class PetBrain(DirectObject.DirectObject, CPetBrain):
     def _refreshAwareness(self, fill=False):
         roster = self.zone
         for avId in list(self.avAwareness):
-            if (avId not in roster.indices
-                    or self.pet.air.doId2do.get(avId) is not self.doId2goals[avId][0].avatar):
+            goals = self.doId2goals.get(avId)
+            if (avId not in roster.indices or not goals
+                    or self.pet.air.doId2do.get(avId) is not getattr(goals[0], 'avatar', None)):
                 self._removeAwarenessOf(avId)
         ownerId = self.pet.ownerId
         if ownerId in roster.indices:
