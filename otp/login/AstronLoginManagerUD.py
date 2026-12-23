@@ -21,6 +21,7 @@ from direct.distributed.MsgTypes import (
 from otp.otpbase import OTPGlobals
 
 from otp.login import NameJudge
+from otp.login import NameReview
 from toontown.makeatoon import Makeover
 from toontown.makeatoon.NameGenerator import NameGenerator
 from toontown.toon.ToonDNA import ToonDNA
@@ -693,21 +694,23 @@ class SetNameTypedOperation(AvatarOperation):
         self.__handleJudgeName()
 
     def __handleJudgeName(self):
-        # The server approves typed names itself (see NameJudge): 2 = accepted, 0 = rejected. (1 would mean "waiting for a person to review
-        # it", and nothing here reviews names, so it is not used.)
-        # Whatever goes wrong while judging, the player gets an answer (a rejection) and the UberDOG keeps running: an exception here would stop
+        # NameJudge turns down what can never be a name (rules, blocked words, taken). What passes waits for a moderator: the toon keeps
+        # its temporary name and the toon picker says "Under Review" until someone decides in the panel (see reviewNames below).
+        # 2 = fine (only used to check a name before the toon exists), 1 = waiting for review, 0 = rejected.
+        # Whatever goes wrong here, the player gets an answer (a rejection) and the UberDOG keeps running: an exception would stop
         # the UberDOG, and the container restarts everything when that happens.
         name, problem = NameJudge.decide(self.name)
         status = 0 if problem else 2
         try:
-            self.loginManager.air.writeServerEvent('typed-name', self.avId, self.sender, '%s|%s' % (name, problem or 'accepted'))
+            self.loginManager.air.writeServerEvent('typed-name', self.avId, self.sender, '%s|%s' % (name, problem or 'waiting'))
             if not problem and self.avId:
+                NameReview.addWaiting(self.avId, name, self.loginManager.getPlayToken(self.sender))
                 NameJudge.rememberName(name)
                 self.loginManager.air.dbInterface.updateObject(self.loginManager.air.dbId, self.avId,
                                                                self.loginManager.air.dclassesByName['DistributedToonUD'],
-                                                               {'WishNameState': ('LOCKED',),
-                                                                'WishName': ('',),
-                                                                'setName': (name,)})
+                                                               {'WishNameState': ('PENDING',),
+                                                                'WishName': (name,)})
+                status = 1
         except Exception:
             NameJudge.notify.warning('could not record a typed name: ' + traceback.format_exc())
             status = 0
@@ -1121,9 +1124,44 @@ class AstronLoginManagerUD(DistributedObjectGlobalUD):
 
         if self.orphanSweepInterval > 0:
             taskMgr.doMethodLater(self.orphanSweepInterval, self._sweepOrphanedAvatarsTask, 'avatar-orphan-sweep')
+        taskMgr.doMethodLater(NameReview.CHECK_SECONDS, self._reviewNamesTask, 'typed-name-review')
+
+    def _reviewNamesTask(self, task):
+        """Applies what moderators decided about typed names (the panel leaves one file per decision)."""
+        try:
+            for decision in NameReview.takeDecisions():
+                self._applyNameDecision(decision)
+        except Exception:
+            self.notify.warning('could not apply a name decision: ' + traceback.format_exc())
+        return task.again
+
+    def _applyNameDecision(self, decision):
+        avId, name, approved = decision['avId'], decision['name'], decision['ok']
+
+        def saved(fields):
+            # updateObject calls back with the stored values only when they were not the ones we expected: the toon was renamed,
+            # made over or already decided since the moderator looked, so there is nothing left to do
+            self.notify.info('typed name %r for %s: %s' % (name, avId, 'no longer waiting' if fields is not None else
+                                                           'approved' if approved else 'rejected'))
+
+        self.air.dbInterface.updateObject(self.air.dbId, avId, self.air.dclassesByName['DistributedToonUD'],
+                                          {'WishNameState': ('APPROVED' if approved else 'REJECTED',),
+                                           'WishName': (name if approved else '',)},
+                                          {'WishNameState': ('PENDING',), 'WishName': (name,)}, saved)
+
+    def getPlayToken(self, accountId):
+        """The account name behind an account id, for the moderators' list (empty if unknown)."""
+        try:
+            for playToken, known in self.accountDb.accountToId.items():
+                if known == accountId:
+                    return str(playToken)
+        except Exception:
+            pass
+        return ''
 
     def delete(self):
         taskMgr.remove('avatar-orphan-sweep')
+        taskMgr.remove('typed-name-review')
         for avId in list(self.avatarAccounts.keys()):
             taskMgr.remove('orphan-probe-timeout-%d' % avId)
         DistributedObjectGlobalUD.delete(self)
