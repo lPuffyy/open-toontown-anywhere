@@ -110,7 +110,7 @@ button.big { padding: 11px 14px; font-size: 1rem; width: 100% }
   <div id="main" hidden style="display:grid;gap:14px">
     <nav class="tabs" id="tabs">
       <button data-tab="online" class="on">Online</button><button data-tab="reports">Reports <span class="badge" id="repBadge" hidden></span></button>
-      <button data-tab="chat">Chat</button><button data-tab="accounts">Accounts</button><button data-tab="push">Events</button><button data-tab="bans">Bans &amp; activity</button>
+      <button data-tab="chat">Chat</button><button data-tab="accounts">Accounts</button><button data-tab="push">Events</button><button data-tab="bans">Bans &amp; activity</button><button data-tab="server">Server</button>
     </nav>
     <div class="row">
       <div class="stats" id="stats"></div>
@@ -187,6 +187,20 @@ button.big { padding: 11px 14px; font-size: 1rem; width: 100% }
       </section>
     </div>
 
+    <div data-pane="server" hidden style="display:grid;gap:14px">
+      <section class="card">
+        <h2>Rebuild packs</h2>
+        <p class="sub" style="margin:0 0 8px">Publishes new player files (code pack, resource packs, web page). No restart, nobody is disconnected. Server code is not updated; that needs the full update.</p>
+        <button class="primary" data-update="packs" disabled>Rebuild packs</button>
+      </section>
+      <section class="card">
+        <h2>Full server update</h2>
+        <p class="sub" style="margin:0 0 8px">The same run as 4 AM. It restarts the server and disconnects everyone for a few minutes.</p>
+        <button class="danger" data-update="full" disabled>Update and restart</button>
+      </section>
+      <section class="card"><h2>Last run</h2><p class="sub" id="upState">Checking...</p><div class="log" id="upLog"></div></section>
+    </div>
+
     <div data-pane="bans" hidden style="display:grid;gap:14px">
       <section class="card">
         <h2>Bans</h2>
@@ -251,7 +265,7 @@ async function refresh() {
   // the other tabs and the open toon refresh every other beat (4 s), and only when nothing is half-typed, so a refresh never eats what you are doing
   if (++slow % 2) return;
   const typing = document.activeElement && document.activeElement.dataset && document.activeElement.dataset.note !== undefined;
-  if (tab === 'accounts' || tab === 'push' || tab === 'chat' || (tab === 'reports' && !typing && ![...document.querySelectorAll('[data-note]')].some((i) => i.value))) refreshTab();
+  if (tab === 'accounts' || tab === 'server' || tab === 'push' || tab === 'chat' || (tab === 'reports' && !typing && ![...document.querySelectorAll('[data-note]')].some((i) => i.value))) refreshTab();
   if (tab === 'toon' && toonId && toonQuiet()) loadToon(true);
 }
 // nothing in the toon's page is focused, changed, or picked: safe to redraw it with fresh numbers
@@ -293,8 +307,8 @@ function setTab(name) {
   tab = name;
   document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === name));
   document.querySelectorAll('[data-pane]').forEach((p) => { p.hidden = p.dataset.pane !== name });
-  $('filter').placeholder = { online: 'Search toon, account or place', reports: 'Search toon, account or reason', accounts: 'Search account or toon', push: 'Search', bans: 'Search', toon: 'Search', chat: 'Search' }[name];
-  $('filter').hidden = name === 'chat';
+  $('filter').placeholder = { online: 'Search toon, account or place', reports: 'Search toon, account or reason', accounts: 'Search account or toon', push: 'Search', bans: 'Search', toon: 'Search', chat: 'Search', server: 'Search' }[name];
+  $('filter').hidden = name === 'chat' || name === 'server';
   refreshTab();
 }
 document.querySelectorAll('#tabs button').forEach((b) => b.addEventListener('click', () => setTab(b.dataset.tab)));
@@ -303,9 +317,26 @@ async function refreshTab() {
     if (tab === 'reports') { reports = await api('reports'); renderReports() }
     if (tab === 'accounts') { accounts = await api('accounts'); renderAccounts() }
     if (tab === 'push') { pushInfo = await api('push'); renderPush() }
+    if (tab === 'server') renderUpdate(await api('update'));
     if (tab === 'chat' && (!chat || chatLiveOn())) loadChat({ quiet: !!chat });
   } catch (e) {}
 }
+// ---- updates started from here. A script on the game's host does the work; the panel only asks and shows how it went
+function renderUpdate(u) {
+  const s = u.status, running = u.pending || (s && s.state === 'running');
+  document.querySelectorAll('[data-update]').forEach((b) => { b.disabled = !u.available || running });
+  const what = s && (s.kind === 'full' ? 'Full update' : 'Pack rebuild');
+  $('upState').textContent = !u.available ? 'Not set up on this server.' : u.pending ? 'Waiting to start...' : !s ? 'Nothing has been run from here yet.'
+    : what + ' by ' + s.by + ', ' + new Date(s.started * 1000).toLocaleString() + ': ' + ({ running: 'running...', done: 'finished', failed: 'FAILED' }[s.state] || 'no result, check the server');
+  $('upLog').textContent = s && s.log ? s.log.join('\n') : '';
+}
+document.querySelectorAll('[data-update]').forEach((b) => b.addEventListener('click', async () => {
+  const kind = b.dataset.update, n = state ? state.districts.flatMap((d) => d.toons).length : 0;
+  if (!confirm(kind === 'full' ? 'Update and RESTART the server now? ' + n + ' playing will be disconnected.' : 'Rebuild the packs now? No restart.')) return;
+  b.disabled = true;
+  try { await api('action', { action: 'update', kind }) } catch (e) { alert(e.message) }
+  refreshTab();
+}));
 const when = (t) => t ? new Date(t * 1000).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '';
 function renderReports() {
   if (!reports) return;

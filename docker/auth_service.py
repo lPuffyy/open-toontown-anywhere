@@ -424,6 +424,27 @@ def sweep_bans():
                 for k in gone: del bans[k]
                 if gone: ipbans_write(bans)
         except Exception: pass
+# ---- updates asked for in the panel. This service cannot touch Docker: it leaves a request file that a script on the host
+# (ops/nightly/panel_update.py in the web repository) picks up. No script installed, no buttons.
+UPDATE_LOCK=threading.Lock()
+def update_files():
+    return [os.path.join(MOD,n) for n in ("update_runner.json","update_request.json","update_status.json")]
+def update_info():
+    runner,request,status=update_files()
+    try: st=json.load(open(status))
+    except (OSError,ValueError): st=None
+    if st and st.get("state")=="running" and time.time()-st.get("started",0)>4500: st["state"]="unknown"
+    return {"available":os.path.exists(runner),"pending":os.path.exists(request),"status":st}
+def update_ask(kind,by):
+    if kind not in ("packs","full"): return "Unknown update.",None
+    with UPDATE_LOCK:
+        info=update_info()
+        if not info["available"]: return "Updates from the panel are not set up on this server.",None
+        if info["pending"] or (info["status"] or {}).get("state")=="running": return "An update is already running.",None
+        request=update_files()[1]
+        with open(request+".new","w") as f: json.dump({"kind":kind,"by":by,"time":int(time.time())},f)
+        os.replace(request+".new",request)
+    mod_audit(by,"started a %s"%("full server update" if kind=="full" else "pack rebuild")); return None,{}
 def mod_action(req,by):
     """returns (error or None, result dict)"""
     action=req.get("action"); text=str(req.get("text",""))[:250].strip()
@@ -516,6 +537,7 @@ def mod_action(req,by):
             notes=u.setdefault("notes",[]); notes.append({"by":by,"time":int(time.time()),"text":text}); del notes[:-20]; save(db)
         mod_audit(by,"note on %s: %s"%(name,text)); return None,{}
     if action=="edit": return mod_edit(req,by)
+    if action=="update": return update_ask(str(req.get("kind","")),by)
     if action in ("resolve","reopen"):
         rid=str(req.get("id",""))
         with LOCK:
@@ -752,6 +774,9 @@ class H(http.server.BaseHTTPRequestHandler):
         if path in ("/mod/api/accounts","/mod/api/reports","/mod/api/items"):
             if not self.mod_session(): return self.reply_json(401,{"error":"Sign in again."})
             return self.reply_json(200,{"accounts":mod_accounts,"reports":mod_reports,"items":mod_items}[path.rsplit("/",1)[1]]())
+        if path=="/mod/api/update":
+            if not self.mod_session(): return self.reply_json(401,{"error":"Sign in again."})
+            return self.reply_json(200,update_info())
         if path=="/push/key":
             k=push_public_key()
             return self.reply_json(200 if k else 503,{"key":k} if k else {"error":"Push is not installed on this server yet."})
