@@ -1,4 +1,4 @@
 """Native PC desktop client runtime and packaging tools for Open Toontown: Anywhere."""
 
 APP_NAME = 'ToontownAnywhere'
-CLIENT_VERSION = '0.2.0'
+CLIENT_VERSION = '0.2.1'
