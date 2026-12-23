@@ -503,7 +503,6 @@ class DistributedGolfGreenGame(BattleBlocker.BattleBlocker):
         self.tooLowFlag = 0
         self.lastTime = None
         self._fireEnabled = True
-        self._syncMousePos()
         if self.arrowKeys is None and self.isActive:
             self.__setupArrowKeys()
         for ball in self.board:
