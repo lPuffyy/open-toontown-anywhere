@@ -1062,6 +1062,9 @@ class DistributedFishingSpot(DistributedObject.DistributedObject):
 
     def exitSellFish(self):
         self.castButton['state'] = DGG.NORMAL
+        if self.madeGui:
+            for button in self.sellFishDialog.buttonList:
+                button['state'] = DGG.NORMAL
         self.__hideSellFishDialog()
         self.__hideSellFishConfirmDialog()
 
