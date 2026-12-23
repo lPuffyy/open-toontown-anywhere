@@ -250,6 +250,8 @@ class DistributedToonAI(DistributedPlayerAI.DistributedPlayerAI, DistributedSmoo
                                   self.uniqueName('holiday-intro-watch'))
             if self.WantOldGMNameBan:
                 self._checkOldGMName()
+            if self.getAccessLevel() <= OTPGlobals.AccessLevelName2Int.get('NO_ACCESS', 0) and self.isGM():
+                self.b_setGM(0)
             messenger.send('avatarEntered', [self])
             almDclass = self.air.dclassesByName.get('AstronLoginManager')
             if almDclass is not None:
@@ -4472,13 +4474,15 @@ class DistributedToonAI(DistributedPlayerAI.DistributedPlayerAI, DistributedSmoo
         self.setGM(type)
 
     def setGM(self, type):
-        wasGM = self._isGM
         formerType = self._gmType
+        maxGM = len(ToontownGlobals.GM_ICON_INFO)
+        if type < 0:
+            type = 0
         self._isGM = type != 0
         self._gmType = None
         if self._isGM:
             self._gmType = type - 1
-            MaxGMType = len(TTLocalizer.GM_NAMES) - 1
+            MaxGMType = maxGM - 1
             if self._gmType > MaxGMType:
                 self.notify.warning('toon %s has invalid GM type: %s' % (self.doId, self._gmType))
                 self._gmType = MaxGMType
@@ -4488,6 +4492,12 @@ class DistributedToonAI(DistributedPlayerAI.DistributedPlayerAI, DistributedSmoo
     def isGM(self):
         return self._isGM
 
+    def getGM(self):
+        return (self._gmType + 1) if self._isGM and self._gmType is not None else 0
+
+    def getGMType(self):
+        return self._gmType
+
     def _nameIsPrefixed(self, prefix):
         if len(self.name) > len(prefix):
             if self.name[:len(prefix)] == prefix:
@@ -4495,20 +4505,8 @@ class DistributedToonAI(DistributedPlayerAI.DistributedPlayerAI, DistributedSmoo
         return False
 
     def _updateGMName(self, formerType = None):
-        if formerType is None:
-            formerType = self._gmType
-        name = self.name
-        if formerType is not None:
-            gmPrefix = TTLocalizer.GM_NAMES[formerType] + ' '
-            if self._nameIsPrefixed(gmPrefix):
-                name = self.name[len(gmPrefix):]
-        if self._isGM:
-            gmPrefix = TTLocalizer.GM_NAMES[self._gmType] + ' '
-            newName = gmPrefix + name
-        else:
-            newName = name
-        if self.name != newName:
-            self.b_setName(newName)
+        # Staff indicators are shown via overhead GM icon and profile badge only;
+        # do not prepend role prefixes to the Toon's saved name.
         return
 
     def setName(self, name):

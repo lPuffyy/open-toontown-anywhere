@@ -46,6 +46,10 @@ GM_NAMES = ('TOON COUNCIL',
  'TOON TROOPER',
  'RESISTANCE RANGER',
  'GC')
+GM_BADGE_LABELS = ('Admin',
+ 'Developer',
+ 'Community Staff',
+ 'Official Staff')
 BuildingNametagFont = 'phase_3/models/fonts/MickeyFont'
 BuildingNametagShadow = None
 ProductPrefix = 'TT'

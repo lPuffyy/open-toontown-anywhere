@@ -61,6 +61,9 @@ so it stops at the spinner with `ModuleNotFoundError: No module named 'tarfile'`
 
 - **Players are ordinary.** `docker/live.prc` makes new accounts `NO_ACCESS`. To make someone staff, set `ACCESS_LEVEL` to
   `SYSTEM_ADMIN` (or `ADMIN`, `DEVELOPER`, `MODERATOR`) in their account file under `astron/databases/astrondb`, while the server is stopped.
+  Staff magic words are tiered across those four roles (`~help` lists what your role can use). Staff Toons automatically get a matching
+  overhead icon and profile badge on login (`MODERATOR`: Resistance Fist / Community Staff, `DEVELOPER`: Whistle / Developer, `ADMIN` &
+  `SYSTEM_ADMIN`: Whistle / Admin) without modifying their saved name; use `~gm` to toggle it off/on (undercover).
 - **Sign-in.** The sign-in service keeps `users.json` (salted PBKDF2-SHA256). The game connection itself trusts the name the page sends, so the
   server should only be reachable through nginx, never by publishing Astron's ports. See the Toontown: Anywhere docs for this limitation.
 - **What is inside.** Python 3.9, Panda3D 1.11 (a development wheel), the Python side of Panda3D 1.11 in `docker/overlay/direct`

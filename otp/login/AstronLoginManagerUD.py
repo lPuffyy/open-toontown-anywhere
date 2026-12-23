@@ -1009,7 +1009,11 @@ class LoadAvatarOperation(AvatarOperation):
         accessLevel = OTPGlobals.AccessLevelName2Int.get(accessLevel, 0)
 
         if not alreadyActive:
-            activationFields = {'setAccessLevel': (accessLevel,)}
+            defaultGM = ToontownGlobals.getDefaultGMForAccessLevel(accessLevel)
+            activationFields = {
+                'setAccessLevel': (accessLevel,),
+                'setGM': (defaultGM,),
+            }
             hoodsVisited = self.avatar.get('setHoodsVisited', ([],))[0]
             teleportAccess = list(self.avatar.get('setTeleportAccess', ([],))[0])
             # Include the unlock in the initial owner generate, before district arrival.
@@ -1257,8 +1261,10 @@ class AstronLoginManagerUD(DistributedObjectGlobalUD):
                 self.sendAvatarDisconnectedState(avId, 0)
                 return
             if not state['activationSent']:
+                defaultGM = ToontownGlobals.getDefaultGMForAccessLevel(accessLevel)
                 self.air.sendActivate(avId, 0, 0, self.air.dclassesByName['DistributedToonUD'],
-                                      {'setAccessLevel': (accessLevel,)})
+                                      {'setAccessLevel': (accessLevel,),
+                                       'setGM': (defaultGM,)})
                 state['activationSent'] = True
             state['attempts'] += 1
             if state['attempts'] >= 100:

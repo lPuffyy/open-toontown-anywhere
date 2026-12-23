@@ -396,6 +396,8 @@ class LocalToon(DistributedToon.DistributedToon, LocalAvatar.LocalAvatar):
         else:
             self.laffMeter.setPos(-1.2, 0.0, -0.87)
         self.laffMeter.stop()
+        self.laffMeter.container['state'] = DGG.NORMAL
+        self.laffMeter.container.bind(DGG.B1PRESS, self.__handleLaffMeterClick)
         self.questMap = QuestMap.QuestMap(self)
         self.questMap.stop()
         if not base.cr.isPaid():
@@ -416,6 +418,22 @@ class LocalToon(DistributedToon.DistributedToon, LocalAvatar.LocalAvatar):
         self.accept('InputState-slide', self.__toonMoved)
         QuestParser.init()
         return
+
+    def toggleOwnAvatarPanel(self):
+        from otp.avatar import AvatarPanel
+        panel = AvatarPanel.AvatarPanel.currentAvatarPanel
+        if panel is not None and getattr(panel, 'avId', None) == self.doId and not panel.isHidden():
+            if hasattr(panel, '_ToonAvatarPanel__handleClose'):
+                panel._ToonAvatarPanel__handleClose()
+            elif hasattr(panel, '_AvatarPanel__handleClose'):
+                panel._AvatarPanel__handleClose()
+            else:
+                panel.cleanup()
+            return
+        messenger.send('clickedNametag', [self])
+
+    def __handleLaffMeterClick(self, _event=None):
+        self.toggleOwnAvatarPanel()
 
     def __handlePurchase(self):
         self.purchaseButton.hide()
