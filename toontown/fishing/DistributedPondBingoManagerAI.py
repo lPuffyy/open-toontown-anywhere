@@ -208,6 +208,9 @@ class DistributedPondBingoManagerAI(DistributedObjectAI):
         self.phase = 'Over'
         self.catches.clear()
         jackpot = BingoGlobals.getJackpot(self.typeId)
+        caller = self.air.doId2do.get(avId)
+        if caller is not None:
+            caller.b_announceBingo()
         for member in list(self.members):
             av = self.air.doId2do.get(member)
             if av is not None:
