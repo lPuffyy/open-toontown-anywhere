@@ -24,7 +24,7 @@ class PetBrain(DirectObject.DirectObject, CPetBrain):
         self.chaseNode = self.pet.getRender().attachNewNode('PetChaseNode')
         self.goalMgr = PetGoalMgr.PetGoalMgr(self.pet)
         self.doId2goals = {}
-        self.nearbyAvs = {}
+        self.zone = None
         self.avAwareness = {}
         self.lastInteractTime = {}
         self.nextAwarenessIndex = 0
@@ -46,14 +46,6 @@ class PetBrain(DirectObject.DirectObject, CPetBrain):
         del self.chaseNode
         del self.focus
         del self.pet
-        if self.doId2goals:
-            self.notify.warning('destroy(): self.doId2goals is not empty: %s' % list(self.doId2goals.keys()))
-            for goalList in list(self.doId2goals.values()):
-                for goal in goalList:
-                    goal.destroy()
-
-        del self.doId2goals
-        del self.avAwareness
 
     def getThinkTaskName(self):
         return 'petThink-%s' % self.pet.doId
@@ -85,36 +77,62 @@ class PetBrain(DirectObject.DirectObject, CPetBrain):
         for goal in self.globalGoals:
             self.goalMgr.addGoal(goal)
 
-        for doId in self.pet._getNearbyAvatarDict():
-            self._handleAvatarArrive(doId)
+        self.zone = self.pet.air.petMgr.getPetZone(self.pet)
+        self.zone.enter(self)
+        self._refreshAwareness(fill=True)
+        self.accept(self.pet.getZoneChangeEvent(), self._changeZone)
 
         self.tLastLonelinessUpdate = globalClock.getFrameTime()
         taskMgr.doMethodLater(simbase.petThinkPeriod * random.random(), self._think, self.getThinkTaskName())
         self.started = 1
 
     def stop(self):
-        PetBrain.notify.debug('stop: %s' % self.pet.doId)
-        if not self.started:
-            return
         self.started = 0
-        del self.lookers
-        del self.lookees
-        for doId in self.pet._getNearbyAvatarDict():
-            self._handleAvatarLeave(doId)
-
-        for goal in self.globalGoals:
-            self.goalMgr.removeGoal(goal)
-            goal.destroy()
-
-        del self.globalGoals
-        self.clearFocus()
+        self.ignoreAll()
         taskMgr.remove(self.getThinkTaskName())
-        self.ignore(PetLookerAI.getStartLookedAtByOtherEvent(self.pet.doId))
-        self.ignore(PetLookerAI.getStopLookedAtByOtherEvent(self.pet.doId))
-        self.ignore(PetLookerAI.getStartLookingAtOtherEvent(self.pet.doId))
-        self.ignore(PetLookerAI.getStopLookingAtOtherEvent(self.pet.doId))
+        self.clearFocus()
+        if self.zone is not None:
+            self.zone.leave(self)
+            self.zone = None
+        self.doId2goals.clear()
+        self.avAwareness.clear()
+        self.lastInteractTime.clear()
+
+    def _changeZone(self, newZoneId, oldZoneId):
+        self.pet.ignore(PetObserve.getEventName(oldZoneId))
+        self.pet.accept(PetObserve.getEventName(newZoneId), self.observe)
+        self.zone.leave(self)
+        self.zone = self.pet.air.petMgr.getPetZone(self.pet)
+        self.zone.enter(self)
+        self._refreshAwareness(fill=True)
+
+    def _refreshAwareness(self, fill=False):
+        roster = self.zone
+        for avId in list(self.avAwareness):
+            if (avId not in roster.indices
+                    or self.pet.air.doId2do.get(avId) is not self.doId2goals[avId][0].avatar):
+                self._removeAwarenessOf(avId)
+        ownerId = self.pet.ownerId
+        if ownerId in roster.indices:
+            self._considerBecomeAwareOf(ownerId)
+        count = PetConstants.MaxAvatarAwareness - len(self.avAwareness) if fill else 1
+        # Skip this pet and the currently selected targets without walking the zone.
+        for _ in range(min(len(roster.ids), count + PetConstants.MaxAvatarAwareness + 1)):
+            if not count:
+                break
+            self.nextAwarenessIndex %= len(roster.ids)
+            candidate = roster.ids[self.nextAwarenessIndex]
+            self.nextAwarenessIndex += 1
+            if candidate != self.pet.doId and candidate not in self.avAwareness:
+                self._considerBecomeAwareOf(candidate)
+                count -= 1
 
     def observe(self, petObserve):
+        if not self.started or self.pet._closing:
+            return
+        if not isinstance(petObserve, PetObserve.PetActionObserve) or petObserve.getAction() not in (
+                PetObserve.Actions.CHANGE_ZONE, PetObserve.Actions.LOGOUT):
+            self.zone.flush()
         if petObserve.isForgettable():
             if random.random() < 0.05 * self.pet.traits.forgetfulness:
                 return
@@ -125,6 +143,9 @@ class PetBrain(DirectObject.DirectObject, CPetBrain):
             self.lastInteractTime[avId] = globalClock.getFrameTime()
 
     def _think(self, task = None):
+        if self.pet._closing:
+            return Task.done
+        self.zone.flush()
         if not self.inMovie:
             if __dev__:
                 self.pscPrior.start()
@@ -133,10 +154,7 @@ class PetBrain(DirectObject.DirectObject, CPetBrain):
                 self.pscPrior.stop()
             if __dev__:
                 self.pscAware.start()
-            if len(self.nearbyAvs) > PetConstants.MaxAvatarAwareness:
-                self.nextAwarenessIndex %= len(self.nearbyAvs)
-                self._considerBecomeAwareOf(list(self.nearbyAvs.keys())[self.nextAwarenessIndex])
-                self.nextAwarenessIndex += 1
+            self._refreshAwareness()
             if __dev__:
                 self.pscAware.stop()
             curT = globalClock.getFrameTime()
@@ -204,14 +222,18 @@ class PetBrain(DirectObject.DirectObject, CPetBrain):
     def getAvIdsLookingAtUs(self):
         """The avatars attending to this pet: the ones its looking spheres report, plus anyone close by (where there is no collision traverser the
         spheres report nobody, and a trick would then heal no one)."""
-        attending = dict(self.lookers)
+        attending = {}
+        for doId in self.lookers:
+            av = self.pet.air.doId2do.get(doId)
+            if (isinstance(av, DistributedToonAI.DistributedToonAI) and av.isPlayerControlled()
+                    and av.getLocation() == self.pet.getLocation()):
+                attending[doId] = doId
         try:
-            for doId in self.pet._getNearbyAvatarDict():
-                av = self.pet.air.doId2do.get(doId)
-                if av is not None and self._isCloseTo(av):
+            for doId, av in self.pet._getFullNearbyToonDict().items():
+                if av.isPlayerControlled() and self._isCloseTo(av):
                     attending[doId] = doId
         except Exception:
-            pass
+            self.notify.warning('could not query nearby Toons for pet %s' % self.pet.doId)
         return attending
 
     def getAvIdsWeAreLookingAt(self):
@@ -220,7 +242,8 @@ class PetBrain(DirectObject.DirectObject, CPetBrain):
     def setFocus(self, object):
         if isinstance(self.focus, DistributedObjectAI.DistributedObjectAI):
             self.ignore(self.focus.getDeleteEvent())
-            self.lastInteractTime.setdefault(self.focus.doId, 0)
+            if self.focus.doId in self.avAwareness:
+                self.lastInteractTime.setdefault(self.focus.doId, 0)
         PetBrain.notify.debug('setFocus: %s' % object)
         self.focus = object
         if isinstance(self.focus, DistributedObjectAI.DistributedObjectAI):
@@ -334,12 +357,6 @@ class PetBrain(DirectObject.DirectObject, CPetBrain):
                  avId,
                  oldZoneId,
                  newZoneId))
-                myZoneId = self.pet.zoneId
-                if newZoneId != oldZoneId:
-                    if newZoneId == myZoneId:
-                        self._handleAvatarArrive(avId)
-                    elif oldZoneId == myZoneId:
-                        self._handleAvatarLeave(avId)
                 if self.pet.inEstate:
                     if avId in (self.pet.ownerId, self.pet.estateOwnerId):
                         if oldZoneId in self.pet.estateZones and newZoneId not in self.pet.estateZones:
@@ -443,10 +460,6 @@ class PetBrain(DirectObject.DirectObject, CPetBrain):
         def _handleDoTrick(trickId, avId, self = self):
             avatar = simbase.air.doId2do.get(avId)
             if avatar:
-                try:
-                    PetBrain.notify.info('trick %s asked of doodle %s by %s: distance %.1f (limit %.1f), looked at %s, busy with a trick %s' % (trickId, self.pet.doId, avId, self.pet.getDistance(avatar), PetConstants.NonPetSphereRadius * 3, self.lookedAtBy(avatar.doId), self.goalMgr.hasTrickGoal()))
-                except Exception:
-                    pass
                 if self.lookedAtBy(avatar.doId) or self._isCloseTo(avatar):
                     if not self.goalMgr.hasTrickGoal():
                         if not self.pet._willDoTrick(trickId):
@@ -551,29 +564,7 @@ class PetBrain(DirectObject.DirectObject, CPetBrain):
         if avId in self.avAwareness:
             self._removeGoalsReAvatar(avId)
             del self.avAwareness[avId]
-
-    def _handleAvatarArrive(self, avId):
-        PetBrain.notify.debug('%s._handleAvatarArrive: %s' % (self.pet.doId, avId))
-        if avId in self.nearbyAvs:
-            PetBrain.notify.warning('%s already in self.nearbyAvs' % avId)
-            return
-        self.nearbyAvs[avId] = None
-        excitement = 0.3
-        if avId == self.pet.ownerId:
-            excitement = 0.7
-        self.pet.lerpMoods({'excitement': 0.7,
-         'loneliness': -.4})
-        self._considerBecomeAwareOf(avId)
-        return
-
-    def _handleAvatarLeave(self, avId):
-        PetBrain.notify.debug('%s._handleAvatarLeave: %s' % (self.pet.doId, avId))
-        if avId not in self.nearbyAvs:
-            PetBrain.notify.warning('av %s not in self.nearbyAvs' % avId)
-            return
-        del self.nearbyAvs[avId]
-        self.pet.lerpMoods({'loneliness': 0.1})
-        self._removeAwarenessOf(avId)
+            self.lastInteractTime.pop(avId, None)
 
     def _handleOwnerLeave(self):
         self.pet.teleportOut()

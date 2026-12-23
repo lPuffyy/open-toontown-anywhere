@@ -202,6 +202,9 @@ class PetMood:
         return
 
     def _driftMoodTask(self, task = None):
+        brain = getattr(self.getPet(), 'brain', None)
+        if brain is not None and brain.zone is not None:
+            brain.zone.flush()
         self.driftMood()
         taskMgr.doMethodLater(simbase.petMoodDriftPeriod / simbase.petMoodTimescale, self._driftMoodTask, self.getMoodDriftTaskName())
         return Task.done

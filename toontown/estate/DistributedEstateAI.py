@@ -100,6 +100,8 @@ class DistributedEstateAI(DistributedObjectAI.DistributedObjectAI):
         self.cannonFlag = 0
         self.gameTableFlag = False
         self.activatedPetIds = []
+        self.activatedPets = {}
+        self.petActivationClosed = False
         self._estateStarted = False
         self._fastTickCounter = 0
 
@@ -999,8 +1001,16 @@ class DistributedEstateAI(DistributedObjectAI.DistributedObjectAI):
                     # not at Z=0
                     newColl.setZ(render, -2)
             self.geom.stash()
-            # set up the collision traverser for this zone
-            self.getZoneData().startCollTrav()
+            # Register colliders even while the estate has no Doodles.
+            self.getZoneData().getCollTrav()
+
+    def setPetTraversal(self, active):
+        if hasattr(self, 'petColls'):
+            zone = self.getZoneData()
+            if active:
+                zone.startCollTrav()
+            else:
+                zone.stopCollTrav()
 
     def destroyEstateData(self):
         if hasattr(self, "Estate_deleted"):
@@ -1015,8 +1025,10 @@ class DistributedEstateAI(DistributedObjectAI.DistributedObjectAI):
         #    DistributedEstateAI.notify.debug('destroyEstateData: zoneID reference deleted')
 
         if hasattr(self, 'geom'):
-            self.petColls.removeNode()
-            del self.petColls
+            if hasattr(self, 'petColls'):
+                self.setPetTraversal(False)
+                self.petColls.removeNode()
+                del self.petColls
             self.geom.removeNode()
             del self.geom
             self.releaseZoneData()

@@ -1,7 +1,7 @@
 from panda3d.core import *
 from panda3d.toontown import *
 from direct.showbase.PythonUtil import weightedChoice, randFloat, lerp
-from direct.showbase.PythonUtil import contains, list2dict, clampScalar
+from direct.showbase.PythonUtil import contains, clampScalar
 from direct.directnotify import DirectNotifyGlobal
 from direct.distributed import DistributedSmoothNodeAI
 from direct.distributed import DistributedSmoothNodeBase
@@ -23,7 +23,6 @@ import random
 import time
 import string
 import copy
-from direct.showbase.PythonUtil import StackTrace
 
 class DistributedPetAI(DistributedSmoothNodeAI.DistributedSmoothNodeAI, PetLookerAI.PetLookerAI, PetBase.PetBase):
     notify = DirectNotifyGlobal.directNotify.newCategory('DistributedPetAI')
@@ -42,6 +41,9 @@ class DistributedPetAI(DistributedSmoothNodeAI.DistributedSmoothNodeAI, PetLooke
         self.safeZone = ToontownGlobals.ToontownCentral
         self.initialDNA = dna
         self.spawnNear = None          # (x, y) to appear beside, set before generating; otherwise a random spot near the zone's origin
+        self._closing = False
+        self._hasCleanedUp = False
+        self._requestedDeleteFlag = False
         self.active = 1
         self.activated = 0
         self._outOfBounds = False
@@ -133,7 +135,6 @@ class DistributedPetAI(DistributedSmoothNodeAI.DistributedSmoothNodeAI, PetLooke
 
     def announceZoneChange(self, newZoneId, oldZoneId):
         DistributedPetAI.notify.debug('%s.announceZoneChange: %s->%s' % (self.doId, oldZoneId, newZoneId))
-        broadcastZones = list2dict([newZoneId, oldZoneId])
         self.estateOwnerId = simbase.air.estateMgr.getOwnerFromZone(newZoneId)
         if self.estateOwnerId:
             if __dev__:
@@ -143,7 +144,6 @@ class DistributedPetAI(DistributedSmoothNodeAI.DistributedSmoothNodeAI, PetLooke
         else:
             self.inEstate = 0
             self.estateZones = []
-        PetObserve.send(list(broadcastZones.keys()), PetObserve.PetActionObserve(PetObserve.Actions.CHANGE_ZONE, self.doId, (oldZoneId, newZoneId)))
 
     def getOwnerId(self):
         return self.ownerId
@@ -407,16 +407,15 @@ class DistributedPetAI(DistributedSmoothNodeAI.DistributedSmoothNodeAI, PetLooke
         return max(0.0, t)
 
     def __handleMoodSet(self, component, value):
-        if self.isGenerated():
+        if hasattr(self, 'mood'):
             self.mood.setComponent(component, value)
         else:
             self.requiredMoodComponents[component] = value
 
     def __handleMoodGet(self, component):
-        if self.isGenerated():
+        if hasattr(self, 'mood'):
             return self.mood.getComponent(component)
-        else:
-            return 0.0
+        return self.requiredMoodComponents.get(component, 0.0)
 
     def __generateDistMoodFuncs(self):
         for compName in PetMood.PetMood.Components:
@@ -500,7 +499,7 @@ class DistributedPetAI(DistributedSmoothNodeAI.DistributedSmoothNodeAI, PetLooke
         self.trickFailLogger = ServerEventBuffer.ServerEventMultiAccumulator(self.air, 'petTricksFailed', self.doId)
         self.feedLogger = ServerEventBuffer.ServerEventAccumulator(self.air, 'petFeedings', self.doId)
         self.scratchLogger = ServerEventBuffer.ServerEventAccumulator(self.air, 'petScratchings', self.doId)
-        self.traits = PetTraits.PetTraits(self.traitSeed, self.safeZone)
+        self.traits = PetTraits.PetTraits(self.traitSeed, self.safeZone, self.traitList)
         if not hasattr(self, '_beingCreatedInDB'):
             for i in range(len(self.traitList)):
                 value = self.traitList[i]
@@ -561,93 +560,65 @@ class DistributedPetAI(DistributedSmoothNodeAI.DistributedSmoothNodeAI, PetLooke
         return self._requestedDeleteFlag
 
     def requestDelete(self, task = None):
-        DistributedPetAI.notify.info('PetAI.requestDelete: %s, owner=%s' % (self.doId, self.ownerId))
-        if self.hasRequestedDelete():
-            DistributedPetAI.notify.info('PetAI.requestDelete: %s, owner=%s returning immediately' % (self.doId, self.ownerId))
+        if self._closing or self.hasRequestedDelete():
             return
-        self.setHasRequestedDelete(True)
+        self.air.petMgr.savePet(self)
         self.b_setLastSeenTimestamp(self.getCurEpochTimestamp())
         DistributedSmoothNodeAI.DistributedSmoothNodeAI.requestDelete(self)
+        if not self._hasCleanedUp:
+            self.setHasRequestedDelete(True)
+            self._closing = True
+            taskMgr.remove(self.getMoveTaskName())
+            taskMgr.remove(self.getLockMoveTaskName())
+            self.stopPosHprBroadcast()
 
     def _doDeleteCleanup(self):
-        self.trickLogger.destroy()
-        self.trickFailLogger.destroy()
-        self.feedLogger.destroy()
-        self.scratchLogger.destroy()
-        del self.trickLogger
-        del self.trickFailLogger
-        del self.feedLogger
-        del self.scratchLogger
-        taskMgr.remove(self.uniqueName('clearMovie'))
-        taskMgr.remove(self.uniqueName('PetMovieWait'))
-        taskMgr.remove(self.uniqueName('PetMovieClear'))
-        taskMgr.remove(self.uniqueName('PetMovieComplete'))
+        self._closing = True
+        self._hasCleanedUp = True
+        self.ignoreAll()
+        for name in ('clearMovie', 'PetMovieWait', 'PetMovieClear', 'PetMovieComplete'):
+            taskMgr.remove(self.uniqueName(name))
         taskMgr.remove(self.getLockMoveTaskName())
         taskMgr.remove(self.getMoveTaskName())
-        if hasattr(self, 'zoneId'):
-            self.announceZoneChange(ToontownGlobals.QuietZone, self.zoneId)
-        else:
-            myDoId = 'No doId'
-            myTaskName = 'No task name'
-            myStackTrace = StackTrace().trace
-            myOldStackTrace = 'No Trace'
-            if hasattr(self, 'doId'):
-                myDoId = self.doId
-            if task:
-                myTaskName = task.name
-            if hasattr(self, 'destroyDoStackTrace'):
-                myOldStackTrace = self.destroyDoStackTrace.trace
-            simbase.air.writeServerEvent('Pet RequestDelete duplicate', myDoId, 'from task %s' % myTaskName)
-            simbase.air.writeServerEvent('Pet RequestDelete duplicate StackTrace', myDoId, '%s' % myStackTrace)
-            simbase.air.writeServerEvent('Pet RequestDelete duplicate OldStackTrace', myDoId, '%s' % myOldStackTrace)
-            DistributedPetAI.notify.warning('double requestDelete from task %s' % myTaskName)
-        self.setParent(ToontownGlobals.SPHidden)
-        if hasattr(self, 'activated'):
-            if self.activated:
-                self.activated = 0
-                self.brain.destroy()
-                del self.brain
-                self.actionFSM.destroy()
-                del self.actionFSM
-                self.exitPetLook()
-                self.destroyImpulses()
-                self.mover.destroy()
-                del self.mover
-                self.lockMover.destroy()
-                del self.lockMover
-                self.stopPosHprBroadcast()
+        self.stopPosHprBroadcast()
+        for name in ('trickLogger', 'trickFailLogger', 'feedLogger', 'scratchLogger'):
+            logger = getattr(self, name, None)
+            if logger is not None:
+                logger.destroy()
+                delattr(self, name)
+        if hasattr(self, 'brain'):
+            self.brain.destroy()
+            del self.brain
+        if hasattr(self, 'actionFSM'):
+            self.actionFSM.destroy()
+            del self.actionFSM
+        PetLookerAI.PetLookerAI.destroy(self)
+        if hasattr(self, 'wanderImpulse'):
+            self.destroyImpulses()
+        for name in ('mover', 'lockMover'):
+            mover = getattr(self, name, None)
+            if mover is not None:
+                mover.destroy()
+                delattr(self, name)
+        self.activated = 0
         if hasattr(self, 'mood'):
             self.mood.destroy()
             del self.mood
         if hasattr(self, 'traits'):
             del self.traits
-        try:
-            for funcName in self.__funcsToDelete:
-                del self.__dict__[funcName]
-
-        except:
-            pass
-
-        if hasattr(self, 'gaitFSM'):
-            if self.gaitFSM:
-                self.gaitFSM.requestFinalState()
-            del self.gaitFSM
-        if hasattr(self, 'unstickFSM'):
-            if self.unstickFSM:
-                self.unstickFSM.requestFinalState()
-            del self.unstickFSM
-        if __dev__:
-            del self.pscMoveResc
-        PetLookerAI.PetLookerAI.destroy(self)
+        for funcName in self.__funcsToDelete:
+            self.__dict__.pop(funcName, None)
+        self.gaitFSM.requestFinalState()
+        self.unstickFSM.requestFinalState()
         self.ignoreAll()
-        self._hasCleanedUp = True
 
     def delete(self):
-        DistributedPetAI.notify.info('PetAI.delete: %s, owner=%s' % (self.doId, self.ownerId))
-        if not self._hasCleanedUp:
+        if self._hasCleanedUp:
+            return
+        try:
             self._doDeleteCleanup()
-        self.setHasRequestedDelete(False)
-        DistributedSmoothNodeAI.DistributedSmoothNodeAI.delete(self)
+        finally:
+            DistributedSmoothNodeAI.DistributedSmoothNodeAI.delete(self)
 
     def patchDelete(self):
         for funcName in self.__funcsToDelete:
@@ -690,8 +661,9 @@ class DistributedPetAI(DistributedSmoothNodeAI.DistributedSmoothNodeAI, PetLooke
         return
 
     def destroySphereImpulse(self):
-        self.mover.removeImpulse('sphere')
         if hasattr(self, 'sphereImpulse'):
+            if 'sphere' in self.mover.impulses:
+                self.mover.removeImpulse('sphere')
             self.sphereImpulse.destroy()
             del self.sphereImpulse
 
@@ -702,6 +674,8 @@ class DistributedPetAI(DistributedSmoothNodeAI.DistributedSmoothNodeAI, PetLooke
         return 'petLockMove-%s' % self.doId
 
     def move(self, task = None):
+        if self._closing:
+            return Task.done
         if self.isEmpty():
             try:
                 self.air.writeServerEvent('Late Pet Move Call', self.doId, ' ')
@@ -712,11 +686,10 @@ class DistributedPetAI(DistributedSmoothNodeAI.DistributedSmoothNodeAI, PetLooke
             return Task.done
         if not self.isLockMoverEnabled():
             self.mover.move()
-        numNearby = len(self.brain.nearbyAvs) - 1
-        minNearby = 5
-        if numNearby > minNearby:
-            delay = 0.08 * (numNearby - minNearby)
-            self.setPosHprBroadcastPeriod(PetConstants.PosBroadcastPeriod + lerp(delay * 0.75, delay, random.random()))
+        numNearby = len(self.brain.zone.ids) - 1
+        delay = .08 * max(0, numNearby - 5)
+        stagger = .75 + .25 * (self.doId % 17) / 16
+        self.setPosHprBroadcastPeriod(simbase.petPosBroadcastPeriod + stagger * delay)
         maxDist = 1000
         if abs(self.getX()) > maxDist or abs(self.getY()) > maxDist:
             DistributedPetAI.notify.warning('deleting pet %s before he wanders off too far' % self.doId)
@@ -732,9 +705,9 @@ class DistributedPetAI(DistributedSmoothNodeAI.DistributedSmoothNodeAI, PetLooke
         return Task.done
 
     def startPosHprBroadcast(self):
-        if self._outOfBounds:
+        if self._outOfBounds or self._closing:
             return
-        DistributedSmoothNodeAI.DistributedSmoothNodeAI.startPosHprBroadcast(self, period=simbase.petPosBroadcastPeriod, type=DistributedSmoothNodeBase.DistributedSmoothNodeBase.BroadcastTypes.XYH)
+        DistributedSmoothNodeAI.DistributedSmoothNodeAI.startPosHprBroadcast(self, period=simbase.petPosBroadcastPeriod, stagger=True, type=DistributedSmoothNodeBase.DistributedSmoothNodeBase.BroadcastTypes.XYH)
 
     def setMoodComponent(self, component, value):
         setter = self.getSetterName(component, 'b_set')
@@ -756,15 +729,28 @@ class DistributedPetAI(DistributedSmoothNodeAI.DistributedSmoothNodeAI, PetLooke
         for mood, delta in list(mood2delta.items()):
             self.addToMood(mood, delta)
 
+    def setMoodComponents(self, values):
+        changed = []
+        for component, value in values.items():
+            if self.mood.getComponent(component) != value:
+                self.mood.setComponent(component, value, announce=False)
+                changed.append(component)
+        if changed:
+            self.mood.announceChange(changed)
+
     def lerpMoods(self, mood2factor):
-        for mood, factor in list(mood2factor.items()):
-            self.lerpMood(mood, factor)
+        self.setMoodComponents({
+            mood: lerp(self.mood.getComponent(mood), float(factor >= 0), abs(factor))
+            for mood, factor in mood2factor.items()
+        })
 
     def handleMoodChange(self, components = [], distribute = 1):
         if len(components) == 0:
             components = PetMood.PetMood.Components
+        if self._closing:
+            return
         if distribute:
-            if len(components) == len(PetMood.PetMood.Components):
+            if len(components) > 1:
                 values = []
                 for comp in PetMood.PetMood.Components:
                     values.append(self.mood.getComponent(comp))
@@ -890,7 +876,7 @@ class DistributedPetAI(DistributedSmoothNodeAI.DistributedSmoothNodeAI, PetLooke
         return {}
 
     def _getFullNearbyToonDict(self):
-        toons = self.air.getObjectsOfClassInZone(self.air.districtId, self.zoneId, DistributedToonAI.DistributedToonAI)
+        toons = self.air.getObjectsOfClassInZone(*self.getLocation(), DistributedToonAI.DistributedToonAI)
         return toons
 
     def _getNearbyToonDict(self):
@@ -948,7 +934,7 @@ class DistributedPetAI(DistributedSmoothNodeAI.DistributedSmoothNodeAI, PetLooke
         if av is None:
             self.notify.warning('Avatar: %s not found' % avId)
             return 0
-        if self.isBusy():
+        if self._closing or self.isBusy():
             self.notify.debug('freeing avatar!')
             self.freeAvatar(avId)
             return 0
