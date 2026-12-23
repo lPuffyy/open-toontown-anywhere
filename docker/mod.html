@@ -170,6 +170,15 @@ button.big { padding: 11px 14px; font-size: 1rem; width: 100% }
 
     <div data-pane="chat" hidden style="display:grid;gap:14px">
       <section class="card">
+        <h2>Word list</h2>
+        <form id="wordForm" class="row">
+          <input class="grow" id="wordNew" maxlength="30" placeholder="Word to allow in chat" autocapitalize="off" autocomplete="off" spellcheck="false">
+          <button class="primary" type="submit">Add word</button>
+        </form>
+        <p class="sub" style="margin:8px 0 0" id="wordMsg">A word you add works for each player from their next sign-in.</p>
+        <div class="row" id="wordList" style="margin-top:8px"></div>
+      </section>
+      <section class="card">
         <form id="chatForm" class="row">
           <input class="grow" id="chWho" placeholder="Toon, account or toon id" autocapitalize="off" autocomplete="off" spellcheck="false">
           <input class="grow" id="chText" placeholder="Words in the message" autocapitalize="off" autocomplete="off" spellcheck="false">
@@ -318,6 +327,7 @@ async function refreshTab() {
     if (tab === 'accounts') { accounts = await api('accounts'); renderAccounts() }
     if (tab === 'push') { pushInfo = await api('push'); renderPush() }
     if (tab === 'server') renderUpdate(await api('update'));
+    if (tab === 'chat') renderWords((await api('words')).words);
     if (tab === 'chat' && (!chat || chatLiveOn())) loadChat({ quiet: !!chat });
   } catch (e) {}
 }
@@ -550,6 +560,18 @@ function renderChat(how) {
   if (chatCtx) $('chBannerTxt').textContent = 'Open chat from every district around ' + new Date(chatCtx.t * 1000).toLocaleTimeString() + ', two minutes either side.';
   box.scrollTop = stick ? box.scrollHeight : top + (how === 'keep' ? box.scrollHeight - h : 0);
 }
+function renderWords(words) {
+  $('wordList').innerHTML = words.map((w) => '<button data-wordremove="' + esc(w) + '" title="Remove">' + esc(w) + ' &times;</button>').join('');
+}
+async function wordChange(action, word) {
+  try {
+    const j = await api('action', { action, word });
+    renderWords(j.words); $('wordMsg').textContent = (action === 'wordadd' ? 'Added ' : 'Removed ') + word + '. Players get the change at their next sign-in.';
+    if (action === 'wordadd') $('wordNew').value = '';
+  } catch (e) { $('wordMsg').textContent = e.message }
+}
+$('wordForm').addEventListener('submit', (e) => { e.preventDefault(); const w = $('wordNew').value.trim().toLowerCase(); if (w) wordChange('wordadd', w) });
+$('wordList').addEventListener('click', (e) => { const w = e.target.dataset.wordremove; if (w && confirm('Remove "' + w + '" from the added words?')) wordChange('wordremove', w) });
 $('chatForm').addEventListener('submit', (e) => { e.preventDefault(); loadChat() });
 function chatFor(avId) { $('chWho').value = avId; $('chText').value = ''; $('chKind').value = ''; $('chStatus').value = ''; chat = null; setTab('chat') }
 function findToonOfAccount(name) { for (const d of state.districts) for (const t of d.toons) if (t.account === name) return Object.assign({ district: d.district }, t); return {} }

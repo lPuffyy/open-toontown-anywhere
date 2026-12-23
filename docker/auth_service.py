@@ -1,4 +1,4 @@
-import http.server, os, re, json, hashlib, hmac, threading, time, ipaddress, gzip, shutil, collections, urllib.parse, urllib.request
+import http.server, os, re, json, hashlib, hmac, threading, time, ipaddress, gzip, shutil, collections, urllib.parse, urllib.request, importlib.util
 D="/ot/data/phone_logs"; U="/ot/data/users.json"
 LOCK=threading.Lock()
 FAILS={}   # key -> [timestamps] of failed recovery attempts
@@ -445,6 +445,40 @@ def update_ask(kind,by):
         with open(request+".new","w") as f: json.dump({"kind":kind,"by":by,"time":int(time.time())},f)
         os.replace(request+".new",request)
     mod_audit(by,"started a %s"%("full server update" if kind=="full" else "pack rebuild")); return None,{}
+# words the moderators add to the chat word list. The login reply hands them to each client (AstronLoginManagerUD), which adds
+# them to the list it shipped with, so a word works from a player's next sign-in without a new pack or a restart.
+WORDS_MAX=1000
+def words_file(): return os.path.join(MOD,"whitelist_add.txt")
+def extra_words():
+    try: return [w for w in open(words_file(),encoding="utf8").read().split("\n") if w]
+    except OSError: return []
+def word_listed(word):
+    try: return word in open("/ot/src/etc/twhitelist.dat",encoding="utf8",errors="replace").read().lower().split()
+    except OSError: return False
+def word_is_bad(word):
+    """the chat's bad word filter always wins over the word list, so say so instead of adding a word that would stay hidden"""
+    try:
+        spec=importlib.util.spec_from_file_location("tta_badwords","/ot/src/otp/chat/BadWords.py")
+        m=importlib.util.module_from_spec(spec); spec.loader.exec_module(m); return m.isBadWord(word)
+    except Exception: return False
+def word_change(action,word,by):
+    word=str(word).strip().lower()
+    if not re.fullmatch(r"[a-z][a-z'\-]{0,29}",word): return "One word at a time: letters, apostrophes and hyphens, up to 30.",None
+    with LOCK:
+        words=extra_words()
+        if action=="wordadd":
+            if word in words: return "%s was already added."%word,None
+            if word_listed(word): return "%s is already on the word list."%word,None
+            if word_is_bad(word): return "%s is caught by the bad word filter, so it would stay hidden."%word,None
+            if len(words)>=WORDS_MAX: return "The list of added words is full.",None
+            words.append(word)
+        else:
+            if word not in words: return "%s is not one of the added words."%word,None
+            words.remove(word)
+        os.makedirs(MOD,exist_ok=True)
+        with open(words_file()+".new","w",encoding="utf8") as f: f.write("".join(w+"\n" for w in words))
+        os.replace(words_file()+".new",words_file()); os.chmod(words_file(),0o666)
+    mod_audit(by,"%s word %s"%("added" if action=="wordadd" else "removed",word)); return None,{"words":words}
 def mod_action(req,by):
     """returns (error or None, result dict)"""
     action=req.get("action"); text=str(req.get("text",""))[:250].strip()
@@ -456,6 +490,7 @@ def mod_action(req,by):
     if action=="broadcast":
         if not text: return "Write a message.",None
         cid=mod_command("message",0,text,by); mod_audit(by,"broadcast "+text); return None,{"id":cid}
+    if action in ("wordadd","wordremove"): return word_change(action,req.get("word",""),by)
     if action in ("ban","unban"):
         name=str(req.get("account","")).strip().lower()
         with LOCK:
@@ -774,6 +809,9 @@ class H(http.server.BaseHTTPRequestHandler):
         if path in ("/mod/api/accounts","/mod/api/reports","/mod/api/items"):
             if not self.mod_session(): return self.reply_json(401,{"error":"Sign in again."})
             return self.reply_json(200,{"accounts":mod_accounts,"reports":mod_reports,"items":mod_items}[path.rsplit("/",1)[1]]())
+        if path=="/mod/api/words":
+            if not self.mod_session(): return self.reply_json(401,{"error":"Sign in again."})
+            return self.reply_json(200,{"words":extra_words()})
         if path=="/mod/api/update":
             if not self.mod_session(): return self.reply_json(401,{"error":"Sign in again."})
             return self.reply_json(200,update_info())
