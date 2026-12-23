@@ -389,7 +389,7 @@ def mod_state(withLog=True):
     except Exception: log=[]
     try: openReports=mod_reports()["open"]
     except Exception: openReports=0
-    return {"now":int(time.time()),"districts":districts,"banned":banned,"log":log,"accountCount":len(users),"openReports":openReports,
+    return {"now":int(time.time()),"districts":districts,"banned":banned,"log":log,"accountCount":len(users),"openReports":openReports,"waitingNames":len(waiting_names()),
             "ipBans":sorted(({"ip":k,**v} for k,v in ipbans().items()),key=lambda b:-b.get("time",0))}
 def mod_command(action,avId,text,by,**extra):
     os.makedirs(os.path.join(MOD,"cmd"),exist_ok=True); os.makedirs(os.path.join(MOD,"done"),exist_ok=True)
@@ -479,6 +479,27 @@ def word_change(action,word,by):
         with open(words_file()+".new","w",encoding="utf8") as f: f.write("".join(w+"\n" for w in words))
         os.replace(words_file()+".new",words_file()); os.chmod(words_file(),0o666)
     mod_audit(by,"%s word %s"%("added" if action=="wordadd" else "removed",word)); return None,{"words":words}
+# typed toon names waiting for a moderator (see otp/login/NameReview.py, which shares these files)
+def names_folder(kind): return os.path.join(MOD,"names",kind)
+def waiting_names():
+    out=[]
+    try: files=os.listdir(names_folder("waiting"))
+    except OSError: return out
+    for f in files:
+        if not f.endswith(".json") or os.path.exists(os.path.join(names_folder("decided"),f)): continue
+        try: out.append(json.load(open(os.path.join(names_folder("waiting"),f),encoding="utf8")))
+        except (OSError,ValueError): pass
+    return sorted(out,key=lambda n:n.get("time",0))
+def name_decide(action,req,by):
+    avId=int(req.get("avId",0)); name=str(req.get("name",""))
+    with LOCK:
+        # the name has to match, so a moderator can only decide on the name they were shown
+        if not any(n.get("avId")==avId and n.get("name")==name for n in waiting_names()): return "That name is no longer waiting. Refresh the list.",None
+        os.makedirs(names_folder("decided"),exist_ok=True)
+        path=os.path.join(names_folder("decided"),"%d.json"%avId)
+        with open(path+".new","w",encoding="utf8") as f: json.dump({"avId":avId,"name":name,"ok":action=="nameapprove","by":by},f)
+        os.replace(path+".new",path)
+    mod_audit(by,"%s name %s for toon %s"%("approved" if action=="nameapprove" else "rejected",name,avId)); return None,{"names":waiting_names()}
 def mod_action(req,by):
     """returns (error or None, result dict)"""
     action=req.get("action"); text=str(req.get("text",""))[:250].strip()
@@ -490,6 +511,7 @@ def mod_action(req,by):
     if action=="broadcast":
         if not text: return "Write a message.",None
         cid=mod_command("message",0,text,by); mod_audit(by,"broadcast "+text); return None,{"id":cid}
+    if action in ("nameapprove","namereject"): return name_decide(action,req,by)
     if action in ("wordadd","wordremove"): return word_change(action,req.get("word",""),by)
     if action in ("ban","unban"):
         name=str(req.get("account","")).strip().lower()
@@ -809,6 +831,9 @@ class H(http.server.BaseHTTPRequestHandler):
         if path in ("/mod/api/accounts","/mod/api/reports","/mod/api/items"):
             if not self.mod_session(): return self.reply_json(401,{"error":"Sign in again."})
             return self.reply_json(200,{"accounts":mod_accounts,"reports":mod_reports,"items":mod_items}[path.rsplit("/",1)[1]]())
+        if path=="/mod/api/names":
+            if not self.mod_session(): return self.reply_json(401,{"error":"Sign in again."})
+            return self.reply_json(200,{"names":waiting_names()})
         if path=="/mod/api/words":
             if not self.mod_session(): return self.reply_json(401,{"error":"Sign in again."})
             return self.reply_json(200,{"words":extra_words()})
