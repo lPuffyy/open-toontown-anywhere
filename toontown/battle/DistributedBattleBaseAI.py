@@ -877,15 +877,15 @@ class DistributedBattleBaseAI(DistributedObjectAI.DistributedObjectAI, BattleBas
                 self.__handleSuddenExit(toonId, 0)
 
     def signupToon(self, toonId, x, y, z):
-        if self.toons.count(toonId):
-            return
-        if self.toonCanJoin():
-            if self.addToon(toonId):
-                self.__joinToon(toonId, Point3(x, y, z))
-                self.d_setMembers()
-        else:
+        if not self.toonCanJoin():
             self.notify.warning('toonRequestJoin() - not joinable')
             self.d_denyLocalToonJoin(toonId)
+            return
+        if self.toons.count(toonId):
+            return
+        if self.addToon(toonId):
+            self.__joinToon(toonId, Point3(x, y, z))
+            self.d_setMembers()
 
     def d_denyLocalToonJoin(self, toonId):
         self.notify.debug('network: denyLocalToonJoin(%d)' % toonId)
@@ -1166,7 +1166,8 @@ class DistributedBattleBaseAI(DistributedObjectAI.DistributedObjectAI, BattleBas
             self.toonAttacks[toonId] = getToonAttack(toonId, track=PETSOS, level=level, target=av)
         elif track == UN_ATTACK:
             self.notify.debug('toon: %d changed its mind' % toonId)
-            self.toonAttacks[toonId] = getToonAttack(toonId, track=UN_ATTACK)
+            # not UN_ATTACK: that sends a waiting toon back to the gag menu, and this toon may already have chosen again
+            self.toonAttacks[toonId] = getToonAttack(toonId)
             if toonId in self.responses:
                 self.responses[toonId] = 0
             validResponse = 0
@@ -1752,12 +1753,14 @@ class DistributedBattleBaseAI(DistributedObjectAI.DistributedObjectAI, BattleBas
                  toon.maxHp,
                  hp[0],
                  hp[1]))
-                toon.hpOwnedByBattle = 0
                 hpDelta = hp[0] - hp[1]
                 if hpDelta >= 0:
                     toon.toonUp(hpDelta, quietly=1)
                 else:
                     toon.takeDamage(-hpDelta, quietly=1)
+                toon.hpOwnedByBattle = 0
+                toon.hp = min(toon.hp, toon.maxHp)
+                toon.d_setHp(toon.hp)
                 if toon.hp <= 0:
                     self.notify.debug('movieDone() - toon: %d was killed' % activeToon)
                     toon.inventory.zeroInv(1)
