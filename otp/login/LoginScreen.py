@@ -613,6 +613,10 @@ class LoginScreen(StateData.StateData, GuiScreen.GuiScreen):
             else:
                 self.cr.whiteListChatEnabled = 0
             self.cr.typedWhispersEnabled = responseData.get('typedWhispersEnabled') is True
+            # words the moderators added to the chat word list since this client's pack was built
+            self.cr.extraWhitelistWords = responseData.get('extraWords') or []
+            if getattr(base, 'whiteList', None):
+                base.whiteList.addWords(self.cr.extraWhitelistWords)
             self.lastLoggedInStr = responseData.get('lastLoggedInStr')
             self.cr.lastLoggedIn = datetime.now()
             if hasattr(self.cr, "toontownTimeManager"):
