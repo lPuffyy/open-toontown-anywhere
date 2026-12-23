@@ -276,8 +276,9 @@ class DoTrick(InteractWithAvatar):
         self.accept(self.trickDoneEvent, self.announceDone)
 
     def stopInteract(self):
-        self.ignore(self.trickDoneEvent)
-        del self.trickDoneEvent
+        if hasattr(self, 'trickDoneEvent'):
+            self.ignore(self.trickDoneEvent)
+            del self.trickDoneEvent
 
     def __str__(self):
         return '%s-%s-%s: %s' % (self.__class__.__name__,

@@ -115,7 +115,16 @@ class AstronDatabaseInterface:
                 self.notify.error('Bad field named %s in query for'
                                   ' %s object' % (fieldName, dclass.getName()))
             dg.addUint16(field.getNumber())
-        self.air.send(dg)
+        try:
+            self.air.send(dg)
+        except Exception:
+            self.cancelQueryObject(ctx)
+            raise
+        return ctx
+
+    def cancelQueryObject(self, context):
+        self._callbacks.pop(context, None)
+        self._dclasses.pop(context, None)
 
     def handleQueryObjectResp(self, msgType, di):
         ctx = di.getUint32()
