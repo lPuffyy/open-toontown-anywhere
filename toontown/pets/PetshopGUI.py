@@ -347,6 +347,8 @@ class PetshopGUI(DirectObject):
             self.petDNA = []
             self.petName = []
             self.petDesc = []
+            self.petDescLabels = []
+            self.petDescValues = []
             self.petCost = []
             for i in range(self.numPets):
                 random.seed(self.petSeeds[i])
@@ -361,20 +363,33 @@ class PetshopGUI(DirectObject):
                 self.petDNA.append(dna)
                 self.petName.append(TTLocalizer.PetshopUnknownName)
                 descList = []
-                descList.append(TTLocalizer.PetshopDescGender % PetDNA.getGenderString(gender=gender))
+                labelList = []
+                valueList = []
+
+                def addDescLine(line):
+                    descList.append(line)
+                    prefix, sep, suffix = line.partition(':')
+                    labelList.append(prefix + sep)
+                    valueList.append(suffix.lstrip())
+
+                addDescLine(TTLocalizer.PetshopDescGender % PetDNA.getGenderString(gender=gender))
                 if traitList:
-                    descList.append(TTLocalizer.PetshopDescTrait % traitList[0])
+                    addDescLine(TTLocalizer.PetshopDescTrait % traitList[0])
                 else:
-                    descList.append(TTLocalizer.PetshopDescTrait % TTLocalizer.PetshopDescStandard)
+                    addDescLine(TTLocalizer.PetshopDescTrait % TTLocalizer.PetshopDescStandard)
                 traitList.extend(['',
                  '',
                  '',
                  ''])
                 for trait in traitList[1:4]:
-                    descList.append('\t%s' % trait)
+                    descList.append('    %s' % trait if trait else '')
+                    labelList.append('')
+                    valueList.append(trait)
 
-                descList.append(TTLocalizer.PetshopDescCost % cost)
+                addDescLine(TTLocalizer.PetshopDescCost % cost)
                 self.petDesc.append('\n'.join(descList))
+                self.petDescLabels.append('\n'.join(labelList))
+                self.petDescValues.append('\n'.join(valueList))
                 self.petCost.append(cost)
 
         def destroy(self):
@@ -388,6 +403,8 @@ class PetshopGUI(DirectObject):
             self.nameLabel.destroy()
             self.petModel.delete()
             self.descLabel.destroy()
+            if getattr(self, 'descValueLabel', None):
+                self.descValueLabel.destroy()
             self.showPet()
 
         def showPet(self):
@@ -398,7 +415,8 @@ class PetshopGUI(DirectObject):
             self.petModel.reparentTo(self.petView)
             self.petModel.setH(130)
             self.petModel.enterNeutralHappy()
-            self.descLabel = DirectLabel(parent=self, pos=(-0.4, 0, 0.72), relief=None, scale=0.05, text=self.petDesc[self.curPet], text_align=TextNode.ALeft, text_wordwrap=TTLocalizer.PGUIwordwrap, text_scale=TTLocalizer.PGUIdescLabel)
+            self.descLabel = DirectLabel(parent=self, pos=(-0.4, 0, 0.72), relief=None, scale=0.05, text=self.petDescLabels[self.curPet], text_align=TextNode.ALeft, text_wordwrap=TTLocalizer.PGUIwordwrap, text_scale=TTLocalizer.PGUIdescLabel)
+            self.descValueLabel = DirectLabel(parent=self, pos=(-0.225, 0, 0.72), relief=None, scale=0.05, text=self.petDescValues[self.curPet], text_align=TextNode.ALeft, text_wordwrap=TTLocalizer.PGUIwordwrap, text_scale=TTLocalizer.PGUIdescLabel)
             if self.petCost[self.curPet] > base.localAvatar.getTotalMoney():
                 self.okButton['state'] = DGG.DISABLED
             else:

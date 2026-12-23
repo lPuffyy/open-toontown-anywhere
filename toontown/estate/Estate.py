@@ -14,6 +14,7 @@ import random
 from direct.showbase import PythonUtil
 from toontown.hood import Place
 from toontown.hood import SkyUtil
+from toontown.hood import ZoneUtil
 from toontown.pets import PetTutorial
 from direct.controls.GravityWalker import GravityWalker
 from otp.distributed.TelemetryLimiter import RotationLimitToH, TLGatherAllAvs, TLNull
@@ -353,9 +354,61 @@ class Estate(Place.Place):
             messenger.send(self.doneEvent, [self.doneStatus])
         return
 
+    def _fallbackToLastHood(self):
+        fallbackZone = base.localAvatar.lastHood
+        self.doneStatus = {
+            'loader': ZoneUtil.getBranchLoaderName(fallbackZone),
+            'where': ZoneUtil.getToonWhereName(fallbackZone),
+            'how': 'teleportIn',
+            'hoodId': fallbackZone,
+            'zoneId': fallbackZone,
+            'shardId': None,
+            'avId': -1,
+        }
+        messenger.send(self.doneEvent, [self.doneStatus])
+
+    def _handleMissingDoorIn(self, requestStatus):
+        hasEstateObjects = any(
+            getattr(obj, 'zoneId', None) == self.zoneId
+            and obj.__class__.__name__ in ('DistributedEstate', 'DistributedHouse')
+            for obj in base.cr.doId2do.values()
+        )
+        base.localAvatar.setAnimState('neutral')
+        base.localAvatar.b_setParent(ToontownGlobals.SPRender)
+        if hasEstateObjects:
+            self._teleportToHouse(requestStatus)
+            base.localAvatar.b_setParent(ToontownGlobals.SPRender)
+            base.localAvatar.d_broadcastPositionNow()
+            base.transitions.irisIn()
+            if hasattr(self, 'fsm') and self.fsm.getCurrentState().getName() == 'doorIn':
+                self.fsm.request('walk')
+            return
+        x, y, z, h, p, r = HouseGlobals.defaultEntryPoint
+        base.localAvatar.setPosHpr(render, x, y, z, h, p, r)
+        if hasattr(self, 'fsm') and self.fsm.getCurrentState().getName() == 'doorIn':
+            self.fsm.request('walk')
+        if self.loader.atMyEstate() and not requestStatus.get('_estateDoorReload'):
+            self.notify.warning('Estate %s missing objects on doorIn; requesting estate reload' % self.zoneId)
+            self.getEstateZoneAndGoHome({
+                'loader': 'safeZoneLoader',
+                'where': 'estate',
+                'how': 'teleportIn',
+                'hoodId': ToontownGlobals.MyEstate,
+                'zoneId': -1,
+                'shardId': None,
+                'avId': -1,
+                '_estateDoorReload': True,
+            })
+        else:
+            self.notify.warning('Estate %s missing objects on doorIn; falling back to lastHood' % self.zoneId)
+            self._fallbackToLastHood()
+
     def goHomeFailed(self, task):
         self.notifyUserGoHomeFailed()
         self.ignore('setLocalEstateZone')
+        if self.doneStatus.get('_estateDoorReload') or not hasattr(self, 'fsm') or self.fsm.getCurrentState().getName() not in ('init', 'teleportOut', 'final'):
+            self._fallbackToLastHood()
+            return Task.done
         self.doneStatus['avId'] = -1
         self.doneStatus['zoneId'] = self.getZoneId()
         self.fsm.request('teleportIn', [self.doneStatus])

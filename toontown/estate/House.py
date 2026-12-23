@@ -112,6 +112,10 @@ class House(Place.Place):
     def exitTutorial(self):
         pass
 
+    def _handleMissingDoorIn(self, requestStatus):
+        base.localAvatar.setPosHpr(2.5, 11.5, ToontownGlobals.FloorOffset, 45.0, 0.0, 0.0)
+        Place.Place._handleMissingDoorIn(self, requestStatus)
+
     def enterTeleportIn(self, requestStatus):
         base.localAvatar.setPosHpr(2.5, 11.5, ToontownGlobals.FloorOffset, 45.0, 0.0, 0.0)
         Place.Place.enterTeleportIn(self, requestStatus)
