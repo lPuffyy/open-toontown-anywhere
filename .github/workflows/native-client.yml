@@ -62,10 +62,9 @@ jobs:
           rm -f "$RUNNER_TEMP/update.key"
           ls -l release-assets
 
-      - name: Move the tag, attach the files and publish
+      - name: Attach the files and publish
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh api -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/$TAG" -f sha="$(git rev-parse HEAD)" -F force=true
           gh release upload "$TAG" release-assets/* --repo "$GITHUB_REPOSITORY" --clobber
           gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false --latest
