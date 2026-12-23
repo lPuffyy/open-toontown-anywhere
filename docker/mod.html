@@ -110,7 +110,7 @@ button.big { padding: 11px 14px; font-size: 1rem; width: 100% }
   <div id="main" hidden style="display:grid;gap:14px">
     <nav class="tabs" id="tabs">
       <button data-tab="online" class="on">Online</button><button data-tab="reports">Reports <span class="badge" id="repBadge" hidden></span></button>
-      <button data-tab="chat">Chat</button><button data-tab="accounts">Accounts</button><button data-tab="push">Events</button><button data-tab="bans">Bans &amp; activity</button><button data-tab="server">Server</button>
+      <button data-tab="names">Names <span class="badge" id="nameBadge" hidden></span></button><button data-tab="chat">Chat</button><button data-tab="accounts">Accounts</button><button data-tab="push">Events</button><button data-tab="bans">Bans &amp; activity</button><button data-tab="server">Server</button>
     </nav>
     <div class="row">
       <div class="stats" id="stats"></div>
@@ -166,6 +166,14 @@ button.big { padding: 11px 14px; font-size: 1rem; width: 100% }
     <div data-pane="toon" hidden style="display:grid;gap:14px">
       <div class="row"><button id="toonBack">&larr; Back</button><button id="toonReload">Refresh</button><span class="sub" id="toonMsg"></span></div>
       <div id="toonView"></div>
+    </div>
+
+    <div data-pane="names" hidden style="display:grid;gap:14px">
+      <section class="card">
+        <h2>Names waiting</h2>
+        <p class="sub" style="margin:0 0 8px" id="nameMsg">A player sees the answer the next time they are at the toon picker.</p>
+        <div id="nameList"></div>
+      </section>
     </div>
 
     <div data-pane="chat" hidden style="display:grid;gap:14px">
@@ -274,7 +282,7 @@ async function refresh() {
   // the other tabs and the open toon refresh every other beat (4 s), and only when nothing is half-typed, so a refresh never eats what you are doing
   if (++slow % 2) return;
   const typing = document.activeElement && document.activeElement.dataset && document.activeElement.dataset.note !== undefined;
-  if (tab === 'accounts' || tab === 'server' || tab === 'push' || tab === 'chat' || (tab === 'reports' && !typing && ![...document.querySelectorAll('[data-note]')].some((i) => i.value))) refreshTab();
+  if (tab === 'accounts' || tab === 'names' || tab === 'server' || tab === 'push' || tab === 'chat' || (tab === 'reports' && !typing && ![...document.querySelectorAll('[data-note]')].some((i) => i.value))) refreshTab();
   if (tab === 'toon' && toonId && toonQuiet()) loadToon(true);
 }
 // nothing in the toon's page is focused, changed, or picked: safe to redraw it with fresh numbers
@@ -286,6 +294,7 @@ function toonQuiet() {
 function render() {
   $('whoName').textContent = 'Signed in as ' + state.you;
   $('repBadge').hidden = !state.openReports; $('repBadge').textContent = state.openReports || '';
+  $('nameBadge').hidden = !state.waitingNames; $('nameBadge').textContent = state.waitingNames || '';
   const q = $('filter').value.trim().toLowerCase();
   const all = state.districts.flatMap((d) => d.toons);
   $('stats').innerHTML = '<span class="stat"><b>' + all.length + '</b> online</span>' + state.districts.map((d) =>
@@ -316,8 +325,8 @@ function setTab(name) {
   tab = name;
   document.querySelectorAll('#tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === name));
   document.querySelectorAll('[data-pane]').forEach((p) => { p.hidden = p.dataset.pane !== name });
-  $('filter').placeholder = { online: 'Search toon, account or place', reports: 'Search toon, account or reason', accounts: 'Search account or toon', push: 'Search', bans: 'Search', toon: 'Search', chat: 'Search', server: 'Search' }[name];
-  $('filter').hidden = name === 'chat' || name === 'server';
+  $('filter').placeholder = { online: 'Search toon, account or place', reports: 'Search toon, account or reason', accounts: 'Search account or toon', push: 'Search', bans: 'Search', toon: 'Search', chat: 'Search', server: 'Search', names: 'Search' }[name];
+  $('filter').hidden = name === 'chat' || name === 'server' || name === 'names';
   refreshTab();
 }
 document.querySelectorAll('#tabs button').forEach((b) => b.addEventListener('click', () => setTab(b.dataset.tab)));
@@ -327,6 +336,7 @@ async function refreshTab() {
     if (tab === 'accounts') { accounts = await api('accounts'); renderAccounts() }
     if (tab === 'push') { pushInfo = await api('push'); renderPush() }
     if (tab === 'server') renderUpdate(await api('update'));
+    if (tab === 'names') renderNames((await api('names')).names);
     if (tab === 'chat') renderWords((await api('words')).words);
     if (tab === 'chat' && (!chat || chatLiveOn())) loadChat({ quiet: !!chat });
   } catch (e) {}
@@ -560,6 +570,22 @@ function renderChat(how) {
   if (chatCtx) $('chBannerTxt').textContent = 'Open chat from every district around ' + new Date(chatCtx.t * 1000).toLocaleTimeString() + ', two minutes either side.';
   box.scrollTop = stick ? box.scrollHeight : top + (how === 'keep' ? box.scrollHeight - h : 0);
 }
+function renderNames(names) {
+  $('nameList').innerHTML = names.length ? '<table><tbody>' + names.map((n) => '<tr><td><span class="name">' + esc(n.name) + '</span><div class="sub">' +
+    (n.account ? 'account ' + esc(n.account) + ' · ' : '') + 'toon ' + esc(n.avId) + ' · ' + new Date(n.time * 1000).toLocaleString() + '</div></td>' +
+    '<td class="acts"><button class="primary" data-nameact="nameapprove" data-av="' + esc(n.avId) + '" data-name="' + esc(n.name) + '">Approve</button>' +
+    '<button class="danger" data-nameact="namereject" data-av="' + esc(n.avId) + '" data-name="' + esc(n.name) + '">Reject</button></td></tr>').join('') + '</tbody></table>'
+    : '<div class="empty">No names are waiting.</div>';
+}
+$('nameList').addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-nameact]');
+  if (!b) return;
+  b.disabled = true;
+  try {
+    const j = await api('action', { action: b.dataset.nameact, avId: Number(b.dataset.av), name: b.dataset.name });
+    renderNames(j.names); $('nameMsg').textContent = (b.dataset.nameact === 'nameapprove' ? 'Approved ' : 'Rejected ') + b.dataset.name + '.'; refresh();
+  } catch (err) { $('nameMsg').textContent = err.message; b.disabled = false }
+});
 function renderWords(words) {
   $('wordList').innerHTML = words.map((w) => '<button data-wordremove="' + esc(w) + '" title="Remove">' + esc(w) + ' &times;</button>').join('');
 }
