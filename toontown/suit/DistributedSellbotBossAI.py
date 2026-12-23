@@ -5,6 +5,8 @@ from direct.directnotify import DirectNotifyGlobal
 from otp.avatar import DistributedAvatarAI
 from toontown.suit import DistributedSuitAI
 from toontown.battle import BattleExperienceAI
+from toontown.coghq import DistributedGagBarrelAI
+from toontown.coghq import DistributedHealBarrelAI
 from direct.fsm import FSM
 from toontown.toonbase import ToontownGlobals
 from toontown.toon import InventoryBase
@@ -448,7 +450,8 @@ class DistributedSellbotBossAI(DistributedBossCogAI.DistributedBossCogAI, FSM.FS
     def createEasyModeBarrels(self):
         self.barrels = []
         for entId, entDef in SellbotBossGlobals.BarrelDefs.items():
-            barrelType = entDef['type']
+            barrelType = {'heal': DistributedHealBarrelAI.DistributedHealBarrelAI,
+                          'gag': DistributedGagBarrelAI.DistributedGagBarrelAI}[entDef['type']]
             barrel = barrelType(self.air, entId)
             SellbotBossGlobals.setBarrelAttr(barrel, entId)
             barrel.generateWithRequired(self.zoneId)
