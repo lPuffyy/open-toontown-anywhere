@@ -1,7 +1,7 @@
 name: Native PC Client (Nuitka)
 
-# One-off: publish 0.2.0 from the three builds of run 51290928436 (code 6b76092). That run was started by hand, so its
-# update files name the wrong download address: write them again (and sign them again), move the tag, publish.
+# One-off: wait for build run 51418533811 (code 98b6dd8, started by hand so optimisation is off), write its update
+# files with the release address, and publish it as 0.2.1.
 on:
   workflow_dispatch:
 
@@ -10,13 +10,15 @@ permissions:
   actions: read
 
 env:
-  TAG: native-v0.2.0
-  VERSION: '0.2.0'
-  BUILT_FROM: 6b76092
+  TAG: native-v0.2.1
+  VERSION: '0.2.1'
+  BUILT_FROM: 98b6dd86e7a54cdf136955623defae57f4fe87be
+  BUILD_RUN: '51418533811'
 
 jobs:
   publish:
     runs-on: ubuntu-latest
+    timeout-minutes: 180
     steps:
       - uses: actions/checkout@v4
         with:
@@ -30,13 +32,18 @@ jobs:
         with:
           python-version: '3.11'
 
+      - name: Wait for the builds (stops here if they fail)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run watch "$BUILD_RUN" --repo "$GITHUB_REPOSITORY" --interval 60 --exit-status > /dev/null
+
       - name: Download the three builds
         uses: actions/download-artifact@v4
         with:
           pattern: native-client-*
           merge-multiple: true
           path: release-assets
-          run-id: 51290928436
+          run-id: ${{ env.BUILD_RUN }}
           github-token: ${{ github.token }}
 
       - name: Write the update files with the release address
@@ -66,5 +73,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release upload "$TAG" release-assets/* --repo "$GITHUB_REPOSITORY" --clobber
-          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false --latest
+          gh release create "$TAG" release-assets/* --repo "$GITHUB_REPOSITORY" --target "$BUILT_FROM" --latest \
+            --title "Toontown: Anywhere native client $VERSION" \
+            --notes "Native PC client for Windows, Linux and macOS. Fixes the Sellbot VP and golf crashing with an import error."
