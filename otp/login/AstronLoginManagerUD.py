@@ -331,9 +331,20 @@ class LoginOperation(GameOperation):
             'toonAccountType': 'NO_PARENT_ACCOUNT',
             'userName': str(self.databaseId)
         }
+        extraWords = self.getExtraWords()
+        if extraWords:
+            responseData['extraWords'] = extraWords
         responseBlob = json.dumps(responseData)
         self.loginManager.sendUpdateToChannel(self.sender, 'loginResponse', [responseBlob])
         self._handleDone()
+
+    def getExtraWords(self):
+        """Chat words the moderators added from the panel (see docker/auth_service.py); read at each sign-in."""
+        try:
+            with open('/ot/data/mod/whitelist_add.txt', encoding='utf-8') as f:
+                return [w for w in f.read().split('\n') if w][:1000]
+        except OSError:
+            return []
 
     def getLastLoggedInStr(self):
         lastLoggedInStr = ''

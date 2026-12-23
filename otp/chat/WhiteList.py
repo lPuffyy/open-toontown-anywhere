@@ -10,6 +10,14 @@ class WhiteList:
         self.words.sort()
         self.numWords = len(self.words)
 
+    def addWords(self, words):
+        for word in words:
+            word = word.strip().lower().encode('utf-8')
+            i = bisect_left(self.words, word)
+            if word and (i == len(self.words) or self.words[i] != word):
+                self.words.insert(i, word)
+        self.numWords = len(self.words)
+
     def cleanText(self, text):
         text = text.strip('.,?!')
         text = text.lower().encode('utf-8')
