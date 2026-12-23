@@ -31,6 +31,7 @@ class TTWhiteList(WhiteList, DirectObject):
         data = vfs.readFile(filename, 1)
         lines = data.split(b'\n')
         WhiteList.__init__(self, lines)
+        self.addWords(getattr(getattr(base, 'cr', None), 'extraWhitelistWords', []))
         self.defaultWord = TTLocalizer.ChatGarblerDefault[0]
         if self.WhitelistOverHttp:
             self.redownloadWhitelist()
