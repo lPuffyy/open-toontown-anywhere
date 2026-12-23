@@ -23,6 +23,7 @@ class PetManagerAI(DirectObject):
         self.pets = {}
         self.loading = {}
         self.battleLoads = {}
+        self.battleSnapshots = {}
         self.estateLoads = {}
         self.estatePets = {}
         self.retiring = {}
@@ -105,11 +106,19 @@ class PetManagerAI(DirectObject):
             fields['set' + name] = (float(getattr(pet, 'get' + name)()),)
         return fields
 
+    def _recordBattleSnapshot(self, pet, fields=None):
+        petId = pet.doId
+        entry = self.battleSnapshots.get(petId)
+        if petId not in self.battleLoads or entry is None or entry[0] != pet.getOwnerId():
+            return
+        self.battleSnapshots[petId] = (entry[0], fields if fields is not None else self._snapshot(pet))
+
     def savePet(self, pet):
         if self.air.doId2do.get(pet.doId) is not pet or pet.isDeleted():
             return
         try:
             fields = self._snapshot(pet)
+            self._recordBattleSnapshot(pet, fields)
             previous = getattr(pet, '_savedPetFields', {})
             changed = {key: value for key, value in fields.items()
                        if key == 'setLastSeenTimestamp' or value != previous.get(key)}
@@ -184,6 +193,7 @@ class PetManagerAI(DirectObject):
         if pet is not None and (self.air.doId2do.get(pet.doId) is not pet or pet.isDeleted()
                                 or not eligible or pet.doId != petId or av.zoneId != pet.zoneId):
             if self.air.doId2do.get(pet.doId) is pet and not pet.isDeleted():
+                self._recordBattleSnapshot(pet)
                 pet.requestDelete()
                 self.retiring[pet.doId] = pet
             del self.pets[avId]
@@ -387,6 +397,8 @@ class PetManagerAI(DirectObject):
             snapshot = self._snapshot(worldPet)
         request = object()
         self.battleLoads[petId] = request
+        if snapshot is not None:
+            self.battleSnapshots[petId] = (avId, snapshot)
         timeout = None
         context = None
         waitTask = None
@@ -396,6 +408,7 @@ class PetManagerAI(DirectObject):
             if self.battleLoads.get(petId) is not request:
                 return
             del self.battleLoads[petId]
+            self.battleSnapshots.pop(petId, None)
             if timeout is not None:
                 taskMgr.remove(timeout)
             if waitTask is not None:
@@ -466,7 +479,10 @@ class PetManagerAI(DirectObject):
             if fields.get('setOwnerId', (0,))[0] != avId:
                 return finish()
             fields = dict(fields)
-            if snapshot is not None:
+            latest = self.battleSnapshots.get(petId)
+            if latest is not None and latest[0] == avId:
+                fields.update(latest[1])
+            elif snapshot is not None:
                 fields.update(snapshot)
             existing = self.air.doId2do.get(petId)
             if existing is None:
