@@ -1,6 +1,7 @@
 name: Native PC Client (Nuitka)
 
-# One-off: build the Mac half of native-v0.2.0 and publish it with the Windows and Linux builds of run 51217916730.
+# One-off: publish 0.2.0 from the three builds of run 51290928436 (code 6b76092). That run was started by hand, so its
+# update files name the wrong download address: write them again (and sign them again), move the tag, publish.
 on:
   workflow_dispatch:
 
@@ -8,124 +9,63 @@ permissions:
   contents: write
   actions: read
 
+env:
+  TAG: native-v0.2.0
+  VERSION: '0.2.0'
+  BUILT_FROM: 6b76092
+
 jobs:
-  build:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: macos-15
-            plat: macos-arm64
-            ext: zip
-    runs-on: ${{ matrix.os }}
+  publish:
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: anywhere
+          fetch-depth: 0
+
+      - name: Use the code the builds were made from
+        run: git checkout -q "$BUILT_FROM" && git rev-parse HEAD
 
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-          cache: 'pip'
 
-      - name: Install Linux system libraries
-        if: matrix.plat == 'linux64'
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq xvfb patchelf ccache libgl1 libopenal1 libx11-6 libxrandr2 libxcursor1 libsquish0 libode8 libegl1 libfreetype6 libharfbuzz0b libpng16-16 libjpeg-turbo8
-
-      - name: Install macOS build helpers
-        if: matrix.plat == 'macos-arm64'
-        run: brew install ccache
-
-      - name: Install Panda3D, direct overlay, and Nuitka
-        shell: bash
-        run: |
-          python -m pip install --upgrade pip
-          bash native/install-panda3d.sh "${{ matrix.plat }}"
-          python -m pip install -r native/requirements-build.txt
-          DIRECT_DIR=$(python -c "import direct, os; print(os.path.dirname(direct.__file__))")
-          cp -r docker/overlay/direct/* "$DIRECT_DIR/"
-
-      - name: Cache Nuitka C build
-        uses: actions/cache@v4
+      - name: Download the three builds
+        uses: actions/download-artifact@v4
         with:
-          path: |
-            ~/.cache/Nuitka
-            ~/.cache/ccache
-            ~/Library/Caches/Nuitka
-            ~/Library/Caches/ccache
-            %LOCALAPPDATA%\Nuitka\Nuitka\Cache
-          key: nuitka-${{ matrix.plat }}-${{ hashFiles('native/requirements-build.txt') }}-${{ github.sha }}
-          restore-keys: |
-            nuitka-${{ matrix.plat }}-${{ hashFiles('native/requirements-build.txt') }}-
-            nuitka-${{ matrix.plat }}-
+          pattern: native-client-*
+          merge-multiple: true
+          path: release-assets
+          run-id: 51290928436
+          github-token: ${{ github.token }}
 
-      - name: Determine version and build with Nuitka
-        shell: bash
+      - name: Write the update files with the release address
         env:
           TTA_UPDATE_KEY: ${{ secrets.TTA_UPDATE_KEY }}
         run: |
-          VERSION="0.2.0"
-          LTO="no"   # the link step is killed on the Mac runner with it on
-          SIGN_ARG=""
-          if [ -n "$TTA_UPDATE_KEY" ]; then
-            printf '%s' "$TTA_UPDATE_KEY" > "$RUNNER_TEMP/update.key"
-            SIGN_ARG="--sign-key $RUNNER_TEMP/update.key"
-          fi
-          URL="https://github.com/$GITHUB_REPOSITORY/releases/download/native-v0.2.0/ToontownAnywhere-Client-$VERSION-${{ matrix.plat }}.${{ matrix.ext }}"
-          python native/build.py --platform "${{ matrix.plat }}" --version "$VERSION" --lto "$LTO" --url "$URL" $SIGN_ARG
+          pip install -q cryptography
+          if [ -n "$TTA_UPDATE_KEY" ]; then printf '%s' "$TTA_UPDATE_KEY" > "$RUNNER_TEMP/update.key"; echo "signing"; else echo "no update key: not signed"; fi
+          rm -f release-assets/*.json release-assets/*.json.sig
+          python - <<'PY'
+          import json, os
+          from native.build import write_manifest
+          tag, version, repo = os.environ['TAG'], os.environ['VERSION'], os.environ['GITHUB_REPOSITORY']
+          key = os.path.join(os.environ['RUNNER_TEMP'], 'update.key')
+          for plat, ext in (('win64', 'zip'), ('linux64', 'tar.gz'), ('macos-arm64', 'zip')):
+              name = 'ToontownAnywhere-Client-%s-%s.%s' % (version, plat, ext)
+              path = 'release-assets/' + name
+              assert os.path.getsize(path) > 0, name
+              url = 'https://github.com/%s/releases/download/%s/%s' % (repo, tag, name)
+              write_manifest(path, 'release-assets', plat, version, url=url, sign_key_path=key if os.path.exists(key) else None)
+              print(open('release-assets/%s.json' % plat).read())
+          PY
           rm -f "$RUNNER_TEMP/update.key"
-
-      - name: Smoke test compiled binary
-        shell: bash
-        run: |
-          export TTA_SELFTEST_OUT="$RUNNER_TEMP/selftest.txt"
-          DIST_DIR="dist/native/build-${{ matrix.plat }}/main.dist"
-          if [ "${{ matrix.plat }}" = "win64" ]; then
-            "$DIST_DIR/ToontownAnywhere.exe" --selftest
-          elif [ "${{ matrix.plat }}" = "linux64" ]; then
-            xvfb-run -a "$DIST_DIR/ToontownAnywhere" --selftest
-          else
-            "$DIST_DIR/ToontownAnywhere" --selftest
-          fi
-          cat "$TTA_SELFTEST_OUT"
-
-      - name: Upload artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: native-client-${{ matrix.plat }}
-          path: dist/native/release/*
-          retention-days: 7
-
-  publish:
-    needs: [build]
-    runs-on: ubuntu-latest
-    steps:
-      - name: Download built release assets
-        uses: actions/download-artifact@v4
-        with:
-          pattern: native-client-*
-          merge-multiple: true
-          path: release-assets
-
-      - name: Download the Windows and Linux builds of the first run
-        uses: actions/download-artifact@v4
-        with:
-          pattern: native-client-*
-          merge-multiple: true
-          path: release-assets
-          run-id: 51217916730
-          github-token: ${{ github.token }}
-
-      - name: All three platforms are here
-        run: |
           ls -l release-assets
-          for f in win64.json linux64.json macos-arm64.json ToontownAnywhere-Client-0.2.0-win64.zip ToontownAnywhere-Client-0.2.0-linux64.tar.gz ToontownAnywhere-Client-0.2.0-macos-arm64.zip; do
-            test -s "release-assets/$f" || { echo "missing $f"; exit 1; }
-          done
 
-      - name: Upload assets and publish GitHub Release
+      - name: Move the tag, attach the files and publish
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release upload native-v0.2.0 release-assets/* --repo "$GITHUB_REPOSITORY" --clobber
-          gh release edit native-v0.2.0 --repo "$GITHUB_REPOSITORY" --draft=false --latest
+          gh api -X PATCH "repos/$GITHUB_REPOSITORY/git/refs/tags/$TAG" -f sha="$(git rev-parse HEAD)" -F force=true
+          gh release upload "$TAG" release-assets/* --repo "$GITHUB_REPOSITORY" --clobber
+          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false --latest
