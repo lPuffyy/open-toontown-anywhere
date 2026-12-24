@@ -21,6 +21,7 @@ from toontown.pets import PetConstants
 from direct.gui.DirectGui import DGG
 from toontown.battle import FireCogPanel
 import platform
+import traceback
 
 
 def _isMobileClient():
@@ -84,8 +85,7 @@ class TownBattle(StateData.StateData):
             State.State('AttackWait',
                 self.enterAttackWait,
                 self.exitAttackWait,
-                ['ChooseCog',
-                 'ChooseToon',
+                ['ChooseToon',
                  'Attack']),
             State.State('ChooseToon',
                 self.enterChooseToon,
@@ -146,11 +146,17 @@ class TownBattle(StateData.StateData):
          TownBattleToonPanel.TownBattleToonPanel(2),
          TownBattleToonPanel.TownBattleToonPanel(3))
         self.cogPanels = tuple(TownBattleCogPanel.TownBattleCogPanel() for i in range(4))
+        for cogPanel in self.cogPanels:
+            # Keep hud.anchor_hud from reparenting outer panels (|x| >= 0.8) to side anchors.
+            cogPanel.setTag('anch', '1')
         self.timer = ToontownTimer.ToontownTimer()
         self.timer.setPos(1.182, 0, 0.842)
         self.timer.setScale(0.4)
         self.timer.hide()
         self.mobileCogPanels = _isMobileClient()
+        if self.mobileCogPanels:
+            self.timer.reparentTo(base.a2dTopRight)
+            self.timer.setPos(-0.28, 0, -0.158)
         self.accept('window-event', self.__layoutCogPanels)
         return
 
@@ -183,13 +189,15 @@ class TownBattle(StateData.StateData):
     def __layoutCogPanels(self, window=None):
         panels = [panel for panel in self.cogPanels if panel.cog is not None]
         scale, spacing, height = 0.8, 0.4, 0.84
-        if self.mobileCogPanels:
+        if self.mobileCogPanels and panels:
             aspect = base.getAspectRatio()
-            # Leave room for the timer even on narrower phone viewports.
-            scale = max(0.8, min(1.5, (aspect - 0.6) / 0.91))
+            # Keep all panels in one top row sized to clear the timer and edges.
+            avail = 2 * max(0.4, aspect - 0.50)
+            panelSpan = (len(panels) - 1) * 0.46 + 0.445
+            scale = max(0.45, min(1.5, avail / panelSpan))
             spacing = scale * 0.46
             height = 0.97 - scale * 0.1761
-            self.timer.setX(aspect - 0.28)
+            self.timer.setPos(-0.28, 0, -0.158)
         for i, panel in enumerate(panels):
             panel.setScale(scale)
             panel.setPos((len(panels) - 1) * spacing / 2 - i * spacing, 0, height)
@@ -365,6 +373,9 @@ class TownBattle(StateData.StateData):
             self.__enterPanels(self.numToons, self.localNum)
             for cogPanel in self.cogPanels:
                 cogPanel.show()
+        # clear the previous round's choices
+        for toonPanel in self.toonPanels:
+            toonPanel.setValues(0, BattleBase.NO_ATTACK)
         self.timer.show()
         self.track = -1
         self.level = -1
@@ -374,9 +385,8 @@ class TownBattle(StateData.StateData):
     def enterAttack(self):
         self.attackPanel.enter()
         self.accept(self.attackPanelDoneEvent, self.__handleAttackPanelDone)
-        for toonPanel in self.toonPanels:
-            toonPanel.setValues(0, BattleBase.NO_ATTACK)
-
+        # the gag menu also opens on Back, so the other toons' panels keep their choices
+        self.toonPanels[self.localNum].setValues(self.localNum, BattleBase.NO_ATTACK)
         return None
 
     def exitAttack(self):
@@ -500,12 +510,21 @@ class TownBattle(StateData.StateData):
         currStateName = self.fsm.getCurrentState().getName()
         for i, cogPanel in enumerate(self.cogPanels):
             if i < numCogs:
-                cogPanel.setCog(cogs[i])
-                if currStateName != 'Off':
-                    cogPanel.show()
+                try:
+                    cogPanel.setCog(cogs[i])
+                    if currStateName != 'Off':
+                        cogPanel.show()
+                except Exception:
+                    self.notify.warning('Failed to update cog panel %s for cog %s\n%s' % (
+                        i, cogs[i], traceback.format_exc()))
             else:
                 cogPanel.setCog(None)
+        shownCount = len([p for p in self.cogPanels if p.cog is not None])
+        if numCogs != shownCount:
+            self.notify.warning('Cog panel count mismatch: numCogs=%s shown=%s' % (numCogs, shownCount))
         self.__layoutCogPanels()
+        if currStateName != 'Off':
+            self.timer.show()
         if resetActivateMode:
             self.__enterPanels(self.numToons, self.localNum)
             for i in range(len(toons)):
@@ -534,6 +553,8 @@ class TownBattle(StateData.StateData):
         mode = doneStatus['mode']
         if mode == 'Back':
             self.fsm.request('Attack')
+            # the gag was already sent to the other toons when it was picked
+            self.__withdrawChoice()
         elif mode == 'Avatar':
             self.cog = doneStatus['avatar']
             self.target = self.cog
@@ -558,19 +579,15 @@ class TownBattle(StateData.StateData):
     def __handleAttackWaitBack(self, doneStatus):
         mode = doneStatus['mode']
         if mode == 'Back':
-            if self.track == HEAL_TRACK:
-                self.fsm.request('Attack')
-            elif self.track == BattleBase.NO_ATTACK:
-                self.fsm.request('Attack')
-            elif self.__isCogChoiceNecessary():
-                self.fsm.request('ChooseCog')
-            else:
-                self.fsm.request('Attack')
-            response = {}
-            response['mode'] = 'UnAttack'
-            messenger.send(self.battleEvent, [response])
+            self.fsm.request('Attack')
+            self.__withdrawChoice()
         else:
             self.notify.error('unknown mode: %s' % mode)
+
+    def __withdrawChoice(self):
+        response = {}
+        response['mode'] = 'UnAttack'
+        messenger.send(self.battleEvent, [response])
 
     def enterChooseToon(self):
         self.toon = 0

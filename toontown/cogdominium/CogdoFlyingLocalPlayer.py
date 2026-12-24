@@ -93,6 +93,7 @@ class CogdoFlyingLocalPlayer(CogdoFlyingPlayer):
         self.oldPos = Vec3(0.0, 0.0, 0.0)
         self.checkpointPlatform = None
         self.isHeadInCeiling = False
+        self._activeCeilingColls = {}
         self.isToonOnFloor = False
         self.fuel = 0.0
         self.score = 0
@@ -264,16 +265,53 @@ class CogdoFlyingLocalPlayer(CogdoFlyingPlayer):
     def toonSpawnFunc(self):
         self.game.distGame.b_toonSpawn(self.toon.doId)
 
-    def __handleHeadCollisionIntoCeiling(self, collEntry):
+    def _clearCeilingVelocity(self):
+        if self.fanVelocity[2] > 0.0:
+            self.fanVelocity[2] = 0.0
+        for fanVel in self.fanIndex2ToonVelocity.values():
+            if fanVel[2] > 0.0:
+                fanVel[2] = 0.0
+
+    def _isNodePathStashed(self, np):
+        if np.isEmpty():
+            return True
+        cur = np
+        while not cur.isEmpty():
+            if cur.isStashed():
+                return True
+            cur = cur.getParent()
+        return False
+
+    def _syncCeilingState(self):
+        if not self._activeCeilingColls:
+            self.isHeadInCeiling = False
+            self.surfacePoint = None
+            return
         self.isHeadInCeiling = True
-        self.surfacePoint = self.toon.getPos()
+        minZ = min(self._activeCeilingColls.values())
+        pos = self.toon.getPos()
+        self.surfacePoint = Vec3(pos[0], pos[1], minZ)
+
+    def _clearCeilingCollisions(self):
+        self._activeCeilingColls.clear()
+        self.isHeadInCeiling = False
+        self.surfacePoint = None
+
+    def __handleHeadCollisionIntoCeiling(self, collEntry):
+        intoNodePath = collEntry.getIntoNodePath()
+        pos = self.toon.getPos()
+        self._activeCeilingColls[intoNodePath] = pos[2]
+        self._syncCeilingState()
         self._collideSfx.play()
         if self.controlVelocity[2] > 0.0:
             self.controlVelocity[2] = -self.controlVelocity[2] / 2.0
+        self._clearCeilingVelocity()
 
     def __handleHeadCollisionExitCeiling(self, collEntry):
-        self.isHeadInCeiling = False
-        self.surfacePoint = None
+        intoNodePath = collEntry.getIntoNodePath()
+        if intoNodePath in self._activeCeilingColls:
+            del self._activeCeilingColls[intoNodePath]
+        self._syncCeilingState()
         return
 
     def landOnPlatform(self, collEntry):
@@ -369,6 +407,7 @@ class CogdoFlyingLocalPlayer(CogdoFlyingPlayer):
         self.flyerCollisions.setAvatar(None)
         taskMgr.remove('delayedLandOnFuelPlatform')
         taskMgr.remove('delayedLandOnWinPlatform')
+        self._clearCeilingCollisions()
         self.ignoreAll()
         return
 
@@ -454,7 +493,7 @@ class CogdoFlyingLocalPlayer(CogdoFlyingPlayer):
         self.toon.setHpr(render, 0, 0, 0)
         if resetFuel:
             self.resetFuel()
-        self.isHeadInCeiling = False
+        self._clearCeilingCollisions()
         self.isToonOnFloor = True
         return
 
@@ -646,14 +685,17 @@ class CogdoFlyingLocalPlayer(CogdoFlyingPlayer):
         if toonPos[2] >= self._levelBounds[2][1]:
             if self.controlVelocity[2] > 0.0:
                 self.controlVelocity[2] = 0.0
-            if self.fanVelocity[2] > 0.0:
-                self.fanVelocity[2] = 0.0
-            for fanVel in self.fanIndex2ToonVelocity.values():
-                if fanVel[2] > 0.0:
-                    fanVel[2] = 0.0
+            self._clearCeilingVelocity()
         toonPos = Vec3(clamp(toonPos[0], self._levelBounds[0][0], self._levelBounds[0][1]), clamp(toonPos[1], self._levelBounds[1][0], self._levelBounds[1][1]), clamp(toonPos[2], self._levelBounds[2][0], self._levelBounds[2][1]))
-        if self.isHeadInCeiling and toonPos[2] > self.surfacePoint[2]:
+        if self._activeCeilingColls:
+            stale = [np for np in self._activeCeilingColls if self._isNodePathStashed(np)]
+            if stale:
+                for np in stale:
+                    del self._activeCeilingColls[np]
+                self._syncCeilingState()
+        if self.isHeadInCeiling and self.surfacePoint is not None and toonPos[2] >= self.surfacePoint[2]:
             toonPos[2] = self.surfacePoint[2]
+            self._clearCeilingVelocity()
         self.toon.setPos(toonPos)
         if self.toon.getY(render) < -10:
             self.toon.setY(-10.0)

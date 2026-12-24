@@ -91,7 +91,7 @@ class ToontownMagicWordManager(DistributedObject.DistributedObject):
             return
 
         # We don't even have access to be using Magic Words in the first place
-        if base.localAvatar.getAccessLevel() < OTPGlobals.AccessLevelName2Int.get('MODERATOR'):
+        if base.localAvatar.getAccessLevel() <= OTPGlobals.AccessLevelName2Int.get('NO_ACCESS', 0):
             self.generateResponse(responseType="NoAccess")
             return
 

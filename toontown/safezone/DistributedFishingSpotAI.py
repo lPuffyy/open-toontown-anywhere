@@ -165,4 +165,11 @@ class DistributedFishingSpotAI(DistributedObjectAI):
         self.d_setMovie(FishGlobals.PullInMovie, FishGlobals.BootItem)
 
     def sellFish(self):
-        pass
+        avId = self.air.getAvatarIdFromSender()
+        if avId != self.avId:
+            return
+        av = self.air.doId2do.get(avId)
+        if av is None:
+            return
+        trophyResult = self.air.fishManager.creditFishTank(av)
+        self.sendUpdateToAvatarId(avId, 'sellFishComplete', [int(bool(trophyResult)), len(av.fishCollection)])

@@ -10,6 +10,8 @@ from direct.directnotify import DirectNotifyGlobal
 from panda3d.core import NodePath
 from otp.level import BasicEntities
 from direct.task import Task
+from direct.showbase.InputStateGlobal import inputState
+from toontown.minigame import ArrowKeys
 from toontown.toonbase import ToontownGlobals
 from toontown.coghq import BattleBlocker
 from toontown.toonbase import TTLocalizer
@@ -33,6 +35,11 @@ from toontown.toonbase import ToontownTimer
 
 class DistributedGolfGreenGame(BattleBlocker.BattleBlocker):
     notify = DirectNotifyGlobal.directNotify.newCategory('DistributedGolfGreenGame')
+    AIM_MARGIN = 0.2
+    AIM_MIN_SPEED = 0.85
+    AIM_MAX_SPEED = 2.1
+    AIM_ACCEL = 3.5
+    MOUSE_MOVE_EPSILON = 1e-4
 
     def __init__(self, cr):
         BattleBlocker.BattleBlocker.__init__(self, cr)
@@ -99,6 +106,13 @@ class DistributedGolfGreenGame(BattleBlocker.BattleBlocker):
         self.running = 0
         self.finished = 0
         self.__toonTracks = {}
+        self.aimRadian = -pi * 0.5
+        self.arrowKeys = None
+        self._fireEnabled = False
+        self._aimDir = 0
+        self._aimSpeed = 0.0
+        self._lastMousePos = None
+        self._usedDirectionalAim = False
         return
 
     def disable(self):
@@ -218,7 +232,7 @@ class DistributedGolfGreenGame(BattleBlocker.BattleBlocker):
         self.newBallCountUp = 0.0
         self.cogX = 0
         self.cogZ = 0
-        self.aimRadian = 0.0
+        self.aimRadian = -pi * 0.5
         self.ballLoaded = 0.0
         self.countTime = 10
         self.countDown = self.countTime
@@ -378,6 +392,8 @@ class DistributedGolfGreenGame(BattleBlocker.BattleBlocker):
             whichToon += 1
 
     def unload(self):
+        self._fireEnabled = False
+        self.__cleanupArrowKeys()
         self.cleanupTimer()
         for panelKey in self.toonPanels:
             self.toonPanels[panelKey].destroy()
@@ -414,6 +430,44 @@ class DistributedGolfGreenGame(BattleBlocker.BattleBlocker):
     def __handleExit(self):
         self.__acceptExit()
 
+    def __setupArrowKeys(self):
+        self.__cleanupArrowKeys()
+        self.arrowKeys = ArrowKeys.ArrowKeys()
+        self.arrowKeys.setPressHandlers([None,
+         None,
+         None,
+         None,
+         self.__handleActionFire])
+
+    def __cleanupArrowKeys(self):
+        if self.arrowKeys:
+            self.arrowKeys.destroy()
+            self.arrowKeys = None
+        self._aimDir = 0
+        self._aimSpeed = 0.0
+
+    def _syncMousePos(self):
+        mouseWatcher = getattr(base, 'mouseWatcherNode', None)
+        if mouseWatcher and mouseWatcher.hasMouse():
+            self._lastMousePos = (mouseWatcher.getMouseX(), mouseWatcher.getMouseY())
+        else:
+            self._lastMousePos = None
+
+    def _mouseMoved(self, inputX, inputZ):
+        if self._lastMousePos is None:
+            return True
+        return (abs(inputX - self._lastMousePos[0]) > self.MOUSE_MOVE_EPSILON
+                or abs(inputZ - self._lastMousePos[1]) > self.MOUSE_MOVE_EPSILON)
+
+    def __getDirectionalAimInput(self):
+        left = bool(self.arrowKeys and self.arrowKeys.leftPressed()) or inputState.isSet('turnLeft')
+        right = bool(self.arrowKeys and self.arrowKeys.rightPressed()) or inputState.isSet('turnRight')
+        if left and not right:
+            return 1
+        if right and not left:
+            return -1
+        return 0
+
     def __startGame(self):
         if not self.setupFlag:
             self.setup()
@@ -426,6 +480,12 @@ class DistributedGolfGreenGame(BattleBlocker.BattleBlocker):
         self.standbySprite.nodeObj.show()
         self.groundFlag.hide()
         self.isActive = 1
+        self.aimRadian = -pi * 0.5
+        self._usedDirectionalAim = False
+        self._fireEnabled = False
+        self._syncMousePos()
+        self.aimer.setH(self.__toDegrees(self.aimRadian))
+        self.__setupArrowKeys()
         self.__setCamera()
         self.spriteNode.show()
         base.setCellsAvailable([base.bottomCells[1], base.bottomCells[2], base.bottomCells[3]], 0)
@@ -441,6 +501,10 @@ class DistributedGolfGreenGame(BattleBlocker.BattleBlocker):
         self.spriteNotchPos = 0
         self.countDown = self.countTime
         self.tooLowFlag = 0
+        self.lastTime = None
+        self._fireEnabled = True
+        if self.arrowKeys is None and self.isActive:
+            self.__setupArrowKeys()
         for ball in self.board:
             newSprite = self.addSprite(self.block, found=1, color=ball[2])
             self.placeIntoGrid(newSprite, ball[0], self.gridDimZ - 1 - ball[1])
@@ -492,6 +556,7 @@ class DistributedGolfGreenGame(BattleBlocker.BattleBlocker):
             self.doFail()
 
     def doFail(self):
+        self._fireEnabled = False
         self.tooLowFlag = 1
         taskMgr.doMethodLater(1.0, self.failBoard, 'finishing Failure')
         for sprite in self.sprites:
@@ -507,6 +572,7 @@ class DistributedGolfGreenGame(BattleBlocker.BattleBlocker):
         self.__handleExit()
 
     def __finishBoard(self, success = 1):
+        self._fireEnabled = False
         if self.rollTrack:
             self.rollTrack.finish()
         self.countDown = self.countTime
@@ -542,6 +608,8 @@ class DistributedGolfGreenGame(BattleBlocker.BattleBlocker):
         self.setupFlag = 0
 
     def __leaveGame(self):
+        self._fireEnabled = False
+        self.__cleanupArrowKeys()
         taskMgr.remove('GolfGreenGameTask')
         self.stopCountDown()
         taskMgr.remove(self.timerTaskName)
@@ -1024,7 +1092,11 @@ class DistributedGolfGreenGame(BattleBlocker.BattleBlocker):
         newSprite.setZ(posZ)
         return newSprite
 
-    def __handleMouseClick(self):
+    def __fireBall(self):
+        if not self._fireEnabled:
+            return
+        if getattr(self, 'instructions', None) and not self.instructions.isHidden():
+            return
         if self.ballLoaded == 2:
             pass
         if self.ballLoaded and self.controlSprite:
@@ -1033,6 +1105,73 @@ class DistributedGolfGreenGame(BattleBlocker.BattleBlocker):
             self.controlSprite.setActive(1)
             self.soundFire.play()
             self.ballLoaded = 0
+
+    def __handleActionFire(self):
+        self.__fireBall()
+
+    def __handleMouseClick(self):
+        if not self._fireEnabled:
+            return
+        if getattr(self, 'instructions', None) and not self.instructions.isHidden():
+            return
+        mouseWatcher = getattr(base, 'mouseWatcherNode', None)
+        if mouseWatcher and mouseWatcher.hasMouse():
+            inputX = mouseWatcher.getMouseX()
+            inputZ = mouseWatcher.getMouseY()
+            if not self._usedDirectionalAim or self._mouseMoved(inputX, inputZ):
+                self._lastMousePos = (inputX, inputZ)
+                self._usedDirectionalAim = False
+                self.__updateAimFromMouse(inputX, inputZ, self.AIM_MARGIN)
+                self.aimer.setH(self.__toDegrees(self.aimRadian))
+        self.__fireBall()
+
+    def __updateAimFromMouse(self, inputX, inputZ, margin):
+        aim = self.__aimFromScreen(inputX, inputZ, margin)
+        if aim is not None:
+            self.aimRadian = aim
+        else:
+            outputZ = inputZ + self.screenSizeZ * (0.5 - self.zGap)
+            if outputZ <= 0.0:
+                outputZ = 0.0001
+            if inputX > 0.0:
+                self.aimRadian = -1.0 * pi + math.atan(outputZ / (inputX * self.XtoZ))
+            elif inputX < 0.0:
+                self.aimRadian = math.atan(outputZ / (inputX * self.XtoZ))
+            else:
+                self.aimRadian = pi * -0.5
+            if self.aimRadian >= -margin:
+                self.aimRadian = -margin
+            elif self.aimRadian <= margin - pi:
+                self.aimRadian = margin - pi
+
+    def __updateAim(self, timeDelta):
+        margin = self.AIM_MARGIN
+        minAim = margin - pi
+        maxAim = -margin
+        aimDt = min(max(timeDelta, 0.0), 0.1)
+        aimDir = self.__getDirectionalAimInput()
+        if aimDir != 0:
+            if aimDir != self._aimDir:
+                self._aimDir = aimDir
+                self._aimSpeed = self.AIM_MIN_SPEED
+            else:
+                self._aimSpeed = min(self.AIM_MAX_SPEED, self._aimSpeed + self.AIM_ACCEL * aimDt)
+            self._usedDirectionalAim = True
+            self.aimRadian = max(minAim, min(maxAim, self.aimRadian + aimDir * self._aimSpeed * aimDt))
+            self._syncMousePos()
+        else:
+            self._aimDir = 0
+            self._aimSpeed = 0.0
+            mouseWatcher = getattr(base, 'mouseWatcherNode', None)
+            if mouseWatcher and mouseWatcher.hasMouse():
+                inputX = mouseWatcher.getMouseX()
+                inputZ = mouseWatcher.getMouseY()
+                if self._mouseMoved(inputX, inputZ):
+                    self._lastMousePos = (inputX, inputZ)
+                    self._usedDirectionalAim = False
+                    self.__updateAimFromMouse(inputX, inputZ, margin)
+        self.aimRadian = max(minAim, min(maxAim, self.aimRadian))
+        self.aimer.setH(self.__toDegrees(self.aimRadian))
 
     def __aimFromScreen(self, mouseX, mouseY, margin):
         """The aim angle (as aimRadian) for a pointer position, worked out from where the pointer really is on the board: a ray from the
@@ -1074,29 +1213,7 @@ class DistributedGolfGreenGame(BattleBlocker.BattleBlocker):
         timeDelta = globalClock.getRealTime() - self.lastTime
         self.lastTime = globalClock.getRealTime()
         self.newBallCountUp += timeDelta
-        if base.mouseWatcherNode.hasMouse():
-            inputX = base.mouseWatcherNode.getMouseX()
-            inputZ = base.mouseWatcherNode.getMouseY()
-            margin = 0.2
-            aim = self.__aimFromScreen(inputX, inputZ, margin)
-            if aim is not None:
-                self.aimRadian = aim
-            else:
-                outputZ = inputZ + self.screenSizeZ * (0.5 - self.zGap)
-                if outputZ <= 0.0:
-                    outputZ = 0.0001
-                if inputX > 0.0:
-                    self.aimRadian = -1.0 * pi + math.atan(outputZ / (inputX * self.XtoZ))
-                elif inputX < 0.0:
-                    self.aimRadian = math.atan(outputZ / (inputX * self.XtoZ))
-                else:
-                    self.aimRadian = pi * -0.5
-                if self.aimRadian >= -margin:
-                    self.aimRadian = -margin
-                elif self.aimRadian <= margin - pi:
-                    self.aimRadian = margin - pi
-            degrees = self.__toDegrees(self.aimRadian)
-            self.aimer.setH(degrees)
+        self.__updateAim(timeDelta)
         self.wallMaxX = self.maxX - self.radiusBall
         self.wallMinX = self.minX + self.radiusBall
         self.wallMaxZ = self.maxZ - self.radiusBall

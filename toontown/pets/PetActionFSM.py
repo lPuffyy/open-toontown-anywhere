@@ -91,7 +91,8 @@ class PetActionFSM(FSM.FSM):
         self.pet.sendUpdate('doTrick', [trickId, globalClockDelta.getRealNetworkTime()])
 
         def finish(avatar = avatar, trickId = trickId, self = self):
-            if hasattr(self.pet, 'brain'):
+            if not self.pet._closing and hasattr(self.pet, 'brain'):
+                self.pet.brain.zone.flush()
                 healRange = PetTricks.TrickHeals[trickId]
                 aptitude = self.pet.getTrickAptitude(trickId)
                 healAmt = int(lerp(healRange[0], healRange[1], aptitude))
@@ -106,8 +107,6 @@ class PetActionFSM(FSM.FSM):
                                     PetActionFSM.notify.warning('could not heal %s: %s' % (avId, traceback.format_exc()))
 
                 self.pet._handleDidTrick(trickId)
-                if not self.pet.isLockedDown():
-                    self.pet.unlockPet()
                 messenger.send(self.getTrickDoneEvent())
 
         self.trickDoneEvent = 'trickDone-%s-%s' % (self.pet.doId, self.trickSerialNum)
@@ -123,7 +122,7 @@ class PetActionFSM(FSM.FSM):
 
     def exitTrick(self):
         if self.trickFinishIval.isPlaying():
-            self.trickFinishIval.finish()
+            self.trickFinishIval.pause()
         del self.trickFinishIval
         if self.pet.isLockedDown():
             self.pet.unlockPet()

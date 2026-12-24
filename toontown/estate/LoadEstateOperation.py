@@ -458,11 +458,10 @@ class LoadEstateOperation(DirectObject):
         # [CUSTOM - anywhere]: online toons' doodles are managed by PetManagerAI; only activate
         # offline account alt toons' pets here when want-estate-alt-pets is enabled, and track them
         # for cleanup on estate unload.
-        if simbase.config.GetBool('want-estate-alt-pets', True):
+        if simbase.wantPets and simbase.config.GetBool('want-estate-alt-pets', True):
             for slotAvId, petId in self.slotPets:
-                if slotAvId != self.ownerId and slotAvId not in self.air.doId2do and petId not in self.air.doId2do:
-                    self.air.sendActivate(petId, self.air.districtId, self.zoneId)
-                    self.estate.activatedPetIds.append(petId)
+                if slotAvId != self.ownerId and slotAvId not in self.air.doId2do:
+                    self.air.petMgr.spawnEstatePet(self.estate, slotAvId, petId)
 
         # Now that the houses exist, start the rentals and the gardens.
         self.estate.postHouseInit()

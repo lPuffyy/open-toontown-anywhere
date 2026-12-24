@@ -94,6 +94,7 @@ class NameShop(StateData.StateData):
         self.nameGen = NameGenerator.NameGenerator()
         self.fsm.enterInitialState()
         self.requestingSkipTutorial = False
+        self.promptTutorialDialog = None
         return
 
     def makeLabel(self, te, index, others):
@@ -127,7 +128,7 @@ class NameShop(StateData.StateData):
         try:
             import platform
             where = ''
-            if not self.typeANameButton.isEmpty() and not self.typeANameButton.isHidden():
+            if not getattr(self, 'promptTutorialDialog', None) and not self.typeANameButton.isEmpty() and not self.typeANameButton.isHidden():
                 p = self.typeANameButton.getPos(render2d)
                 where = '%.4f,%.4f' % ((p[0] + 1.0) / 2.0, (1.0 - p[2]) / 2.0)
             platform.window.ttr.typeBtn = where
@@ -244,6 +245,9 @@ class NameShop(StateData.StateData):
             platform.window.ttr.typeBtn = ''
         except Exception:
             pass
+        if getattr(self, 'promptTutorialDialog', None):
+            self.promptTutorialDialog.destroy()
+            self.promptTutorialDialog = None
         if self.isLoaded == 0:
             return None
         self.ignore('next')
@@ -820,7 +824,7 @@ class NameShop(StateData.StateData):
         self.approvalDialog.hide()
         if value:
             self.nameAction = 2
-            if not self.makeAToon.warp:
+            if not self.makeAToon.warp and not self.makeAToon.makeoverAv:
                 self.__isFirstTime()
             else:
                 self.serverCreateAvatar()
@@ -1010,7 +1014,10 @@ class NameShop(StateData.StateData):
                     elif approvedname != '':
                         self.notify.debug('name check accepted')
                         self.nameAction = 2
-                        self.serverCreateAvatar()
+                        if not self.makeAToon.warp and not self.makeAToon.makeoverAv:
+                            self.promptTutorial()
+                        else:
+                            self.serverCreateAvatar()
                     elif rejectedname != '':
                         self.notify.debug('name check rejected')
                         self.fsm.request('TypeAName')
@@ -1062,7 +1069,10 @@ class NameShop(StateData.StateData):
                 elif returnCode == 2:
                     self.notify.debug('name check accepted')
                     self.nameAction = 2
-                    self.serverCreateAvatar()
+                    if not self.makeAToon.warp and not self.makeAToon.makeoverAv:
+                        self.promptTutorial()
+                    else:
+                        self.serverCreateAvatar()
                 elif returnCode == 0:
                     self.notify.debug('name check rejected')
                     self.fsm.request('TypeAName')
@@ -1186,27 +1196,37 @@ class NameShop(StateData.StateData):
         base.cr.skipTutorialRequest = self.requestingSkipTutorial
 
     def __isFirstTime(self):
-        if not self.makeAToon.nameList or self.makeAToon.warp:
+        if self.makeAToon.warp or self.makeAToon.makeoverAv:
             self.__createAvatar()
         else:
             self.promptTutorial()
 
     def promptTutorial(self):
+        if getattr(self, 'promptTutorialDialog', None):
+            self.promptTutorialDialog.destroy()
+            self.promptTutorialDialog = None
         self.promptTutorialDialog = TTDialog.TTDialog(parent=aspect2dp, text=TTLocalizer.PromptTutorial, text_scale=0.06, text_align=TextNode.ACenter, text_wordwrap=22, command=self.__openTutorialDialog, fadeScreen=0.5, style=TTDialog.TwoChoice, buttonTextList=[TTLocalizer.MakeAToonEnterTutorial, TTLocalizer.MakeAToonSkipTutorial], button_text_scale=0.06, buttonPadSF=5.5, sortOrder=DGG.NO_FADE_SORT_INDEX)
         self.promptTutorialDialog.show()
 
     def __openTutorialDialog(self, choice = 0):
-        if choice == 1:
+        if getattr(self, 'promptTutorialDialog', None):
+            self.promptTutorialDialog.destroy()
+            self.promptTutorialDialog = None
+        skipTutorial = choice != 1
+        if not skipTutorial:
             self.notify.debug('enterTutorial')
             if base.config.GetBool('want-qa-regression', 0):
                 self.notify.info('QA-REGRESSION: ENTERTUTORIAL: Enter Tutorial')
-            self.__createAvatar()
         else:
             self.notify.debug('skipTutorial')
             if base.config.GetBool('want-qa-regression', 0):
                 self.notify.info('QA-REGRESSION: SKIPTUTORIAL: Skip Tutorial')
+        if self.fsm.getCurrentState().getName() == 'TypeAName':
+            self.serverCreateAvatar(skipTutorial=skipTutorial)
+        elif skipTutorial:
             self.__handleSkipTutorial()
-        self.promptTutorialDialog.destroy()
+        else:
+            self.__createAvatar()
 
     def logAvatarCreation(self):
         dislId = 0
