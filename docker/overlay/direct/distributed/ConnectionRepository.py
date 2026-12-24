@@ -308,7 +308,10 @@ class ConnectionRepository(
 
                 importSymbols.append(symbolName)
 
-            if not self.dcSuffix and moduleName.rsplit('.', 1)[-1].endswith(('AI', 'UD')):
+            if not self.dcSuffix and moduleName in (
+                'toontown.distributed.NonRepeatableRandomSourceAI',
+                'toontown.distributed.NonRepeatableRandomSourceUD',
+            ):
                 continue
 
             self.importModule(dcImports, moduleName, importSymbols)
@@ -381,7 +384,10 @@ class ConnectionRepository(
                     importSymbols.append(symbolName)
                     ownerImportSymbols[symbolName] = None
 
-                if not self.dcSuffix and moduleName.rsplit('.', 1)[-1].endswith(('AI', 'UD')):
+                if not self.dcSuffix and moduleName in (
+                    'toontown.distributed.NonRepeatableRandomSourceAI',
+                    'toontown.distributed.NonRepeatableRandomSourceUD',
+                ):
                     continue
 
                 self.importModule(dcImports, moduleName, importSymbols)
