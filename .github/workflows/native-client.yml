@@ -140,6 +140,8 @@ jobs:
           if [ "${{ github.ref_type }}" = "tag" ]; then
             VERSION="${GITHUB_REF_NAME#native-v}"
             LTO="yes"
+            # The link step with it on is killed on the Mac runner, most likely out of memory.
+            if [ "${{ matrix.plat }}" = "macos-arm64" ]; then LTO="no"; fi
           else
             VERSION=$(python -c "import native; print(native.CLIENT_VERSION)")
             LTO="${{ inputs.lto && 'yes' || 'no' }}"
