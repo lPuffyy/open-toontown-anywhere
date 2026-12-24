@@ -1,3 +1,4 @@
+import traceback
 from panda3d.core import *
 from panda3d.toontown import *
 from toontown.toonbase.ToonBaseGlobal import *
@@ -21,6 +22,8 @@ from toontown.hood import SellbotHQ, CashbotHQ, LawbotHQ, BossbotHQ
 from toontown.hood import TutorialHood
 from direct.task.TaskManagerGlobal import taskMgr
 from toontown.hood import QuietZoneState
+from toontown.hood.AreaWatchdog import AreaWatchdog, forceState
+from toontown.hood.TextureCleanup import releaseUnusedTextures
 from toontown.hood import ZoneUtil
 from toontown.hood import EstateHood
 from toontown.hood import PartyHood
@@ -66,6 +69,8 @@ class PlayGame(StateData.StateData):
     def __init__(self, parentFSM, doneEvent):
         StateData.StateData.__init__(self, doneEvent)
         self.place = None
+        self.areaWatchdog = AreaWatchdog(self)
+        self.lastLoadedHoodId = None
         self.fsm = ClassicFSM.ClassicFSM('PlayGame', [State.State('start', self.enterStart, self.exitStart, ['quietZone']),
          State.State('quietZone', self.enterQuietZone, self.exitQuietZone, ['TTHood',
           'DDHood',
@@ -220,6 +225,7 @@ class PlayGame(StateData.StateData):
         shardId = doneStatus['shardId']
         if shardId != None:
             self.doneStatus = doneStatus
+            self.areaWatchdog.start(doneStatus)
             base.transitions.fadeOut(0)
             messenger.send(self.doneEvent)
             return
@@ -309,6 +315,10 @@ class PlayGame(StateData.StateData):
             else:
                 loader.beginBulkLoad('hood', TTLocalizer.HeadingToHood % {'to': toHoodPhrase,
                  'hood': hoodName}, count, 1, TTLocalizer.TIP_GENERAL)
+        if hoodId != self.lastLoadedHoodId:
+            # (going back to the same one, as in most district switches, uses its textures again)
+            releaseUnusedTextures()
+            self.lastLoadedHoodId = hoodId
         if hoodId == ToontownGlobals.Tutorial:
             self.loadDnaStoreTutorial()
         else:
@@ -433,17 +443,7 @@ class PlayGame(StateData.StateData):
         if status.get('where') == 'golfcourse':
             base.cr.golfResumeCourseId = None
             self.notify.info('Golf resume course missing; returning to Acorn MiniGolf')
-        hoodId = ZoneUtil.getCanonicalHoodId(status['hoodId'])
-        fallbackZone = hoodId if ZoneUtil.isCogHQZone(hoodId) else ZoneUtil.getSafeZoneId(hoodId)
-        fallbackStatus = {
-            'loader': ZoneUtil.getLoaderName(fallbackZone),
-            'where': ZoneUtil.getToonWhereName(fallbackZone),
-            'how': 'teleportIn',
-            'hoodId': hoodId,
-            'zoneId': fallbackZone,
-            'shardId': None,
-            'avId': -1,
-        }
+        fallbackStatus = self._getFallbackStatus(status['hoodId'])
         if self.fsm.getCurrentState().getName() == 'quietZone':
             if self.quietZoneStateData:
                 self.quietZoneStateData.exit()
@@ -453,6 +453,75 @@ class PlayGame(StateData.StateData):
             self.enterQuietZone(fallbackStatus)
         else:
             self.fsm.request('quietZone', [fallbackStatus])
+
+    def _getFallbackStatus(self, hoodId):
+        """The playground (or Cog HQ courtyard) of a neighborhood."""
+        hoodId = ZoneUtil.getCanonicalHoodId(hoodId)
+        fallbackZone = hoodId if ZoneUtil.isCogHQZone(hoodId) else ZoneUtil.getSafeZoneId(hoodId)
+        return {
+            'loader': ZoneUtil.getLoaderName(fallbackZone),
+            'where': ZoneUtil.getToonWhereName(fallbackZone),
+            'how': 'teleportIn',
+            'hoodId': hoodId,
+            'zoneId': fallbackZone,
+            'shardId': None,
+            'avId': -1,
+        }
+
+    def restartStuckArea(self, status):
+        """Drop an area that failed to load or start, and go to its playground. Returns False if there is nowhere to go.
+
+        The area can have stopped at any point, so any part of leaving it may fail: each part is tried on its own."""
+        hoodId = status.get('hoodId')
+        if hoodId == ToontownGlobals.Tutorial:
+            return False
+        if hoodId is None or hoodId >= ToontownGlobals.DynamicZonesBegin or hoodId in (ToontownGlobals.MyEstate, ToontownGlobals.PartyHood):
+            hoodId = base.localAvatar.lastHood or ToontownGlobals.ToontownCentral
+        fallbackStatus = self._getFallbackStatus(hoodId)
+
+        def attempt(func, *args):
+            try:
+                func(*args)
+            except Exception:
+                self.notify.warning('restartStuckArea: %s' % traceback.format_exc())
+
+        hood = self.hood
+        areaLoader = getattr(hood, 'loader', None)
+        # (a place that failed while starting may only be known to its loader)
+        place = self.place or getattr(areaLoader, 'place', None) or getattr(hood, 'place', None)
+        quietStates = [state for state, requestStatus in QuietZoneState.QuietZoneState.Queue]
+        QuietZoneState.QuietZoneState.Queue = []
+        for state in quietStates:
+            attempt(state.exit)
+        self.quietZoneStateData = None
+        self.ignore(self.quietZoneDoneEvent)
+        self.ignore(self.hoodDoneEvent)
+        base.cr.cleanupWaitingForDatabase()
+        loader.abortBulkLoad()
+        if place:
+            attempt(place.exit)
+            attempt(place.unload)
+            attempt(place.ignoreAll)
+        self.setPlace(None)
+        # Pictures and sky of the failed area, in case its own clean-up stops before it gets to them.
+        nodes = [getattr(areaLoader, 'geom', None), getattr(hood, 'sky', None)]
+        if hood:
+            attempt(hood.exit)
+            attempt(hood.unload)
+            for part in (areaLoader, hood):
+                if hasattr(part, 'ignoreAll'):
+                    attempt(part.ignoreAll)
+        self.hood = None
+        for node in nodes:
+            if node:
+                attempt(node.removeNode)
+        for state in self.fsm.getStates():
+            for child in list(state.getChildren()):
+                state.removeChild(child)
+        base.cr.cache.flush()
+        forceState(self.fsm, 'quietZone')
+        self.enterQuietZone(fallbackStatus)
+        return True
 
     def enterTTHood(self, requestStatus):
         self.accept(self.hoodDoneEvent, self.handleHoodDone)

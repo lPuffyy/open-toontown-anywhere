@@ -239,12 +239,12 @@ class Street(BattlePlace.BattlePlace):
         if targetOrigin is not None:
             for groupNode in self.loader.nodeList:
                 if not groupNode.find('**/linktunnel_*%s*' % suffix).isEmpty():
-                    targetZone = self.loader.nodeToZone.get(groupNode)
+                    targetZone = self.loader.node2zone.get(groupNode)
                     break
             if targetZone is None:
                 for groupNode in self.loader.nodeList:
                     if not groupNode.find('**/linktunnel*').isEmpty():
-                        targetZone = self.loader.nodeToZone.get(groupNode)
+                        targetZone = self.loader.node2zone.get(groupNode)
                         break
         return (targetOrigin, targetZone)
 

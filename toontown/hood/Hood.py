@@ -17,6 +17,7 @@ from direct.task.TaskManagerGlobal import taskMgr
 
 from toontown.hood import ZoneUtil
 from toontown.hood.QuietZoneState import QuietZoneState
+from toontown.hood.TextureCleanup import releaseUnusedTextures
 from toontown.toon.Toon import teleportDebug
 from toontown.toonbase import ToontownGlobals
 from toontown.toonbase import TTLocalizer
@@ -29,6 +30,7 @@ class Hood(StateData):
     def __init__(self, parentFSM, doneEvent, dnaStore, hoodId):
         StateData.__init__(self, doneEvent)
         self.loader = 'not initialized'
+        self.lastLoaderName = None
         self.parentFSM = parentFSM
         self.dnaStore = dnaStore
         self.loaderDoneEvent = 'loaderDone'
@@ -172,6 +174,10 @@ class Hood(StateData):
 
     def handleWaitForSetZoneResponse(self, requestStatus):
         loaderName = requestStatus['loader']
+        if loaderName in ('safeZoneLoader', 'townLoader') and loaderName != self.lastLoaderName:
+            # between the playground and a street (the way back from a minigame uses the same textures again)
+            releaseUnusedTextures()
+            self.lastLoaderName = loaderName
         if loaderName == 'safeZoneLoader':
             if not base.loader.inBulkBlock:
                 base.loader.beginBulkLoad('hood', TTLocalizer.HeadingToPlayground, ToontownGlobals.safeZoneCountMap[self.id], 1, TTLocalizer.TIP_GENERAL)
