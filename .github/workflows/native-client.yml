@@ -1,194 +1,99 @@
 name: Native PC Client (Nuitka)
 
+# One-off, not for merging: put the finished 0.2.1 builds into a DRAFT release. Nothing here publishes it or makes a tag.
+# Windows and Linux come from run 51418533811 (code 98b6dd8). GitHub never gave that run a Mac runner, so the Mac build
+# comes from run 51509963922 (94a9ee9: the same game code plus Linux arm64 build support).
 on:
-  push:
-    tags: ['native-v*']
-  pull_request:
-    branches: [anywhere, develop]
-    paths:
-      - 'native/**'
-      - 'tests/test_native_client.py'
-      - '.github/workflows/native-client.yml'
-      - 'toontown/toonbase/GameConfig.py'
-      - 'toontown/toonbase/ToonBase.py'
-      - 'otp/settings/Settings.py'
-      - 'otp/launcher/LauncherBase.py'
   workflow_dispatch:
-    inputs:
-      lto:
-        description: 'Enable Link-Time Optimization (--lto=yes)'
-        type: boolean
-        default: false
-      full_build:
-        description: 'Run full Nuitka build on manual dispatch'
-        type: boolean
-        default: true
 
 permissions:
   contents: write
+  actions: read
+
+env:
+  TAG: native-v0.2.1
+  VERSION: '0.2.1'
+  BUILT_FROM: 98b6dd86e7a54cdf136955623defae57f4fe87be
+  MAC_BUILT_FROM: 94a9ee9c9af424e2052386eb03845e21a847a357
 
 jobs:
-  unit-checks:
+  stage-draft:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.BUILT_FROM }}
+          fetch-depth: 0
+
+      - name: Check that the Mac build has the same game code
+        run: |
+          git fetch -q origin "$MAC_BUILT_FROM"
+          git diff --name-only "$BUILT_FROM" "$MAC_BUILT_FROM" | tee changed.txt
+          ! grep -vxE '\.github/workflows/native-client\.yml|native/build\.py|native/install-panda3d\.sh' changed.txt
 
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
 
-      - name: Install Panda3D system libraries
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq libsquish0 libode8 libegl1 libfreetype6 libharfbuzz0b libpng16-16 libjpeg-turbo8 libgl1 libopenal1 libx11-6
-
-      - name: Install runtime dependencies and direct overlay
-        run: |
-          python -m pip install --upgrade pip
-          bash native/install-panda3d.sh linux64
-          python -m pip install -r native/requirements-build.txt
-          DIRECT_DIR=$(python -c "import direct, os; print(os.path.dirname(direct.__file__))")
-          cp -r docker/overlay/direct/* "$DIRECT_DIR/"
-
-      - name: Compile check and tests
-        run: |
-          python -m py_compile toontown/toonbase/GameConfig.py otp/settings/Settings.py otp/launcher/LauncherBase.py toontown/toonbase/ToonBase.py native/*.py
-          python -m native.main --selftest
-          python native/build.py --dry-run
-
-  prepare-release:
-    if: github.ref_type == 'tag'
-    runs-on: ubuntu-latest
-    outputs:
-      version: ${{ steps.ver.outputs.version }}
-    steps:
-      - name: Extract version from tag
-        id: ver
-        run: |
-          VERSION="${GITHUB_REF_NAME#native-v}"
-          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
-
-      - name: Create draft release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft --title "Native Client v${{ steps.ver.outputs.version }}" --notes "Native PC client binaries (Windows, Linux, macOS)."
-
-  build:
-    if: github.event_name != 'pull_request' && (github.ref_type == 'tag' || inputs.full_build)
-    needs: [unit-checks]
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: windows-latest
-            plat: win64
-            ext: zip
-          - os: ubuntu-latest
-            plat: linux64
-            ext: tar.gz
-          - os: macos-15
-            plat: macos-arm64
-            ext: zip
-    runs-on: ${{ matrix.os }}
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-python@v5
+      - uses: actions/download-artifact@v4
         with:
-          python-version: '3.11'
-          cache: 'pip'
+          name: native-client-win64
+          path: release-assets
+          run-id: '51418533811'
+          github-token: ${{ github.token }}
 
-      - name: Install Linux system libraries
-        if: matrix.plat == 'linux64'
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq xvfb patchelf ccache libgl1 libopenal1 libx11-6 libxrandr2 libxcursor1 libsquish0 libode8 libegl1 libfreetype6 libharfbuzz0b libpng16-16 libjpeg-turbo8
-
-      - name: Install macOS build helpers
-        if: matrix.plat == 'macos-arm64'
-        run: brew install ccache
-
-      - name: Install Panda3D, direct overlay, and Nuitka
-        shell: bash
-        run: |
-          python -m pip install --upgrade pip
-          bash native/install-panda3d.sh "${{ matrix.plat }}"
-          python -m pip install -r native/requirements-build.txt
-          DIRECT_DIR=$(python -c "import direct, os; print(os.path.dirname(direct.__file__))")
-          cp -r docker/overlay/direct/* "$DIRECT_DIR/"
-
-      - name: Cache Nuitka C build
-        uses: actions/cache@v4
+      - uses: actions/download-artifact@v4
         with:
-          path: |
-            ~/.cache/Nuitka
-            ~/.cache/ccache
-            ~/Library/Caches/Nuitka
-            ~/Library/Caches/ccache
-            %LOCALAPPDATA%\Nuitka\Nuitka\Cache
-          key: nuitka-${{ matrix.plat }}-${{ hashFiles('native/requirements-build.txt') }}-${{ github.sha }}
-          restore-keys: |
-            nuitka-${{ matrix.plat }}-${{ hashFiles('native/requirements-build.txt') }}-
-            nuitka-${{ matrix.plat }}-
+          name: native-client-linux64
+          path: release-assets
+          run-id: '51418533811'
+          github-token: ${{ github.token }}
 
-      - name: Determine version and build with Nuitka
-        shell: bash
+      - uses: actions/download-artifact@v4
+        with:
+          name: native-client-macos-arm64
+          path: release-assets
+          run-id: '51509963922'
+          github-token: ${{ github.token }}
+
+      - name: Check the archives and write the update files with the release address
         env:
           TTA_UPDATE_KEY: ${{ secrets.TTA_UPDATE_KEY }}
         run: |
-          if [ "${{ github.ref_type }}" = "tag" ]; then
-            VERSION="${GITHUB_REF_NAME#native-v}"
-            LTO="yes"
-          else
-            VERSION=$(python -c "import native; print(native.CLIENT_VERSION)")
-            LTO="${{ inputs.lto && 'yes' || 'no' }}"
-          fi
-          SIGN_ARG=""
-          if [ -n "$TTA_UPDATE_KEY" ]; then
-            printf '%s' "$TTA_UPDATE_KEY" > "$RUNNER_TEMP/update.key"
-            SIGN_ARG="--sign-key $RUNNER_TEMP/update.key"
-          fi
-          URL="https://github.com/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME/ToontownAnywhere-Client-$VERSION-${{ matrix.plat }}.${{ matrix.ext }}"
-          python native/build.py --platform "${{ matrix.plat }}" --version "$VERSION" --lto "$LTO" --url "$URL" $SIGN_ARG
+          pip install -q cryptography
+          if [ -n "$TTA_UPDATE_KEY" ]; then printf '%s' "$TTA_UPDATE_KEY" > "$RUNNER_TEMP/update.key"; echo "signing"; else echo "no update key: not signed"; fi
+          python - <<'PY'
+          import json, os, tarfile, zipfile
+          from native.build import write_manifest
+          tag, version, repo = os.environ['TAG'], os.environ['VERSION'], os.environ['GITHUB_REPOSITORY']
+          key = os.path.join(os.environ['RUNNER_TEMP'], 'update.key')
+          for plat, ext, exe in (('win64', 'zip', 'ToontownAnywhere.exe'), ('linux64', 'tar.gz', 'ToontownAnywhere'),
+                                 ('macos-arm64', 'zip', 'ToontownAnywhere')):
+              name = 'ToontownAnywhere-Client-%s-%s.%s' % (version, plat, ext)
+              path = 'release-assets/' + name
+              built = json.load(open('release-assets/%s.json' % plat))
+              if ext == 'zip':
+                  with zipfile.ZipFile(path) as z:
+                      assert z.testzip() is None, name
+                      names = z.namelist()
+              else:
+                  with tarfile.open(path) as t:
+                      names = t.getnames()
+              assert 'ToontownAnywhere/' + exe in names, (name, names[:5])
+              url = 'https://github.com/%s/releases/download/%s/%s' % (repo, tag, name)
+              write_manifest(path, 'release-assets', plat, version, url=url, sign_key_path=key if os.path.exists(key) else None)
+              new = json.load(open('release-assets/%s.json' % plat))
+              assert (new['sha256'], new['version'], new['file']) == (built['sha256'], built['version'], built['file']), (built, new)
+              print(json.dumps(new, indent=1))
+          PY
           rm -f "$RUNNER_TEMP/update.key"
+          ls -l release-assets
 
-      - name: Smoke test compiled binary
-        shell: bash
-        run: |
-          export TTA_SELFTEST_OUT="$RUNNER_TEMP/selftest.txt"
-          DIST_DIR="dist/native/build-${{ matrix.plat }}/main.dist"
-          if [ "${{ matrix.plat }}" = "win64" ]; then
-            "$DIST_DIR/ToontownAnywhere.exe" --selftest
-          elif [ "${{ matrix.plat }}" = "linux64" ]; then
-            xvfb-run -a "$DIST_DIR/ToontownAnywhere" --selftest
-          else
-            "$DIST_DIR/ToontownAnywhere" --selftest
-          fi
-          cat "$TTA_SELFTEST_OUT"
-
-      - name: Upload artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: native-client-${{ matrix.plat }}
-          path: dist/native/release/*
-          retention-days: 7
-
-  publish:
-    if: github.ref_type == 'tag'
-    needs: [prepare-release, build]
-    runs-on: ubuntu-latest
-    steps:
-      - name: Download built release assets
-        uses: actions/download-artifact@v4
-        with:
-          pattern: native-client-*
-          merge-multiple: true
-          path: release-assets
-
-      - name: Upload assets and publish GitHub Release
+      - name: Make the draft release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release upload "$GITHUB_REF_NAME" release-assets/* --repo "$GITHUB_REPOSITORY" --clobber
-          gh release edit "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft=false --latest
+          gh release create "$TAG" release-assets/* --repo "$GITHUB_REPOSITORY" --target "$BUILT_FROM" --draft \
+            --title "Toontown: Anywhere native client $VERSION" \
+            --notes "Native PC client for Windows, Linux and macOS. Fixes the Sellbot VP and golf crashing with an import error."
