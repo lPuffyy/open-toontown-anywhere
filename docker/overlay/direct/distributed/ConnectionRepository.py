@@ -308,6 +308,9 @@ class ConnectionRepository(
 
                 importSymbols.append(symbolName)
 
+            if not self.dcSuffix and moduleName.rsplit('.', 1)[-1].endswith(('AI', 'UD')):
+                continue
+
             self.importModule(dcImports, moduleName, importSymbols)
 
         # Now get the class definition for the classes named in the DC
