@@ -71,8 +71,11 @@ class AreaWatchdog:
             return False
         if self.requestStatus.get('loader') in PLACELESS or self.requestStatus.get('where') in PLACELESS:
             return not self.playGame.fsm.isInternalStateInFlux()
-        place = self.playGame.getPlace()
-        return stateName(getattr(place, 'fsm', None)) not in IDLE_PLACE_STATES + (None,)
+        fsm = getattr(self.playGame.getPlace(), 'fsm', None)
+        if stateName(fsm) in IDLE_PLACE_STATES + (None,):
+            return False
+        # (an error while the place's first state starts, such as a teleport in, leaves it in transition for good)
+        return not fsm.isInternalStateInFlux()
 
     def __check(self, task):
         now = globalClock.getRealTime()
