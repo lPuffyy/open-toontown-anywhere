@@ -584,7 +584,7 @@ class ToontownClientRepository(OTPClientRepository.OTPClientRepository):
             if base.localAvatar.getDoId() in self.doId2do:
                 del self.doId2do[base.localAvatar.getDoId()]
             if base.localAvatar.getDelayDeleteCount() != 0:
-                self.notify.error('could not delete localAvatar, delayDeletes=%s' % (base.localAvatar.getDelayDeleteNames(),))
+                self.notify.warning('could not delete localAvatar, delayDeletes=%s' % (base.localAvatar.getDelayDeleteNames(),))
             base.localAvatar.deleteOrDelay()
             base.localAvatar.detectLeaks()
             NametagGlobals.setToon(base.cam)
@@ -610,7 +610,12 @@ class ToontownClientRepository(OTPClientRepository.OTPClientRepository):
         self.handlerArgs = {'hoodId': hoodId,
          'zoneId': zoneId,
          'avId': avId}
-        if not __astron__:
+        if __astron__:
+            if hasattr(base, 'localAvatar') and base.localAvatar:
+                parentId = base.localAvatar.defaultShard
+                self.sendSetLocation(base.localAvatar.doId, parentId, OTPGlobals.QuietZone)
+                base.localAvatar.setLocation(parentId, OTPGlobals.QuietZone)
+        else:
             self.handler = self.handleTutorialQuestion
         self.__requestSkipTutorial(hoodId, zoneId, avId)
 
@@ -622,6 +627,8 @@ class ToontownClientRepository(OTPClientRepository.OTPClientRepository):
 
     def __handleSkipTutorialAnswered(self, hoodId, zoneId, avId, allOk):
         if allOk:
+            if hasattr(base, 'localAvatar') and base.localAvatar:
+                base.localAvatar.setTutorialAck(1)
             hoodId = self.handlerArgs['hoodId']
             zoneId = self.handlerArgs['zoneId']
             avId = self.handlerArgs['avId']
@@ -720,11 +727,13 @@ class ToontownClientRepository(OTPClientRepository.OTPClientRepository):
         def handleCloseShard(self, msgType, di):
             if msgType == CLIENT_ENTER_OBJECT_REQUIRED:
                 di2 = PyDatagramIterator(di.getDatagram(), di.getCurrentIndex())
+                doId = di2.getUint32()
                 parentId = di2.getUint32()
                 if self._doIdIsOnCurrentShard(parentId):
                     return
             elif msgType == CLIENT_ENTER_OBJECT_REQUIRED_OTHER:
                 di2 = PyDatagramIterator(di.getDatagram(), di.getCurrentIndex())
+                doId = di2.getUint32()
                 parentId = di2.getUint32()
                 if self._doIdIsOnCurrentShard(parentId):
                     return
@@ -814,10 +823,6 @@ class ToontownClientRepository(OTPClientRepository.OTPClientRepository):
             return
         self.acceptOnce(ToontownClientRepository.ClearInterestDoneEvent, Functor(self._tcrRemoveShardInterestDone, callback))
         self.removeInterest(self.uberZoneInterest, ToontownClientRepository.ClearInterestDoneEvent)
-
-    def exitSwitchShards(self):
-        self.ignore(ToontownClientRepository.ClearInterestDoneEvent)
-        OTPClientRepository.OTPClientRepository.exitSwitchShards(self)
 
     def _tcrRemoveShardInterestDone(self, callback):
         self.uberZoneInterest = None

@@ -1669,3 +1669,66 @@ def packInvasionRemaining(cogsLeft, secondsLeft):
 def unpackInvasionRemaining(value):
     """(Cogs left, seconds left) from the district's invasion field. An older server sends only the Cogs left (seconds 0)."""
     return int(value) & 0xFFFF, (int(value) >> 16) & 0xFFFF
+
+
+GM_ICON_INFO = (
+    ('phase_3.5/models/gui/tt_m_gui_gm_toontroop_whistle', '**/*whistleIcon*', 4),
+    ('phase_3.5/models/gui/tt_m_gui_gm_toontroop_whistle', '**/*whistleIcon*', 4),
+    ('phase_3.5/models/gui/tt_m_gui_gm_toonResistance_fist', '**/*fistIcon*', 4),
+    ('phase_3.5/models/gui/tt_m_gui_gm_toontroop_getConnected', '**/*whistleIcon*', 4),
+)
+
+GM_PARTY_ICON_MODELS = (
+    'phase_3.5/models/gui/tt_m_gui_gm_toontroop_whistle',
+    'phase_3.5/models/gui/tt_m_gui_gm_toontroop_whistle',
+    'phase_3.5/models/gui/tt_m_gui_gm_toonResistance_fist',
+    'phase_3.5/models/gui/tt_m_gui_gm_toontroop_getConnected',
+)
+
+GM_BADGE_COLORS = (
+    Vec4(0.55, 0.32, 0.0, 1.0),   # 0 (setGM 1): Admin (deep gold/brown ink)
+    Vec4(0.05, 0.14, 0.48, 1.0),  # 1 (setGM 2): Developer (classic Toontown navy ink)
+    Vec4(0.04, 0.36, 0.18, 1.0),  # 2 (setGM 3): Community Staff / Mod (deep green ink)
+    Vec4(0.28, 0.12, 0.48, 1.0),  # 3 (setGM 4): Official Staff / GC (deep royal purple ink)
+)
+
+GM_ICON_ALIASES = {
+    'admin': 1,
+    'sysadmin': 1,
+    'dev': 2,
+    'developer': 2,
+    'mod': 3,
+    'moderator': 3,
+    'community': 3,
+    'fist': 3,
+    'gc': 4,
+    'getconnected': 4,
+}
+
+
+def getDefaultGMForAccessLevel(accessLevel):
+    """Return the default 1-based setGM value for an access level (0 = no icon)."""
+    if isinstance(accessLevel, str):
+        accessLevel = AccessLevelName2Int.get(accessLevel, 0)
+    try:
+        level = int(accessLevel)
+    except (TypeError, ValueError):
+        return 0
+    if level >= AccessLevelName2Int.get('ADMIN', 300):
+        return 1  # Whistle / Admin
+    if level >= AccessLevelName2Int.get('DEVELOPER', 200):
+        return 2  # Whistle / Developer
+    if level >= AccessLevelName2Int.get('MODERATOR', 100):
+        return 3  # Resistance Fist / Community Staff
+    return 0
+
+
+def getGMProfileInfo(gmType):
+    """Return (modelName, searchString, label, badgeColor) for a 0-based gmType, or None."""
+    if gmType is None or gmType < 0 or gmType >= len(GM_ICON_INFO):
+        return None
+    modelName, searchString, _scale = GM_ICON_INFO[gmType]
+    labels = getattr(TTLocalizer, 'GM_BADGE_LABELS', ('Admin', 'Developer', 'Community Staff', 'Official Staff'))
+    label = labels[gmType] if gmType < len(labels) else 'Staff'
+    color = GM_BADGE_COLORS[gmType] if gmType < len(GM_BADGE_COLORS) else Vec4(0.25, 0.55, 0.85, 0.92)
+    return (modelName, searchString, label, color)

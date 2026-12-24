@@ -292,8 +292,7 @@ class DistributedPetProxyAI(DistributedObjectAI.DistributedObjectAI):
     def __handleMoodGet(self, component):
         if self.isGenerated():
             return self.mood.getComponent(component)
-        else:
-            return 0.0
+        return self.requiredMoodComponents.get(component, 0.0)
 
     def __generateDistMoodFuncs(self):
         for compName in PetMood.PetMood.Components:
@@ -391,12 +390,14 @@ class DistributedPetProxyAI(DistributedObjectAI.DistributedObjectAI):
         self.d_setDominantMood(self.mood.getDominantMood())
 
     def delete(self):
-        self.ignore(self.mood.getMoodChangeEvent())
-        self.mood.destroy()
-        del self.mood
-        del self.traits
+        self.ignoreAll()
+        if hasattr(self, 'mood'):
+            self.mood.destroy()
+            del self.mood
+        if hasattr(self, 'traits'):
+            del self.traits
         for funcName in self.__funcsToDelete:
-            del self.__dict__[funcName]
+            self.__dict__.pop(funcName, None)
 
         DistributedObjectAI.DistributedObjectAI.delete(self)
 

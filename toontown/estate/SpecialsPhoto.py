@@ -15,7 +15,8 @@ class DirectRegion(NodePath):
 
     def destroy(self):
         self.unload()
-        self.parent = None
+        if not self.isEmpty():
+            self.removeNode()
         return
 
     def setBounds(self, *bounds):
@@ -98,9 +99,10 @@ class SpecialsPhoto(NodePath):
             if self.toonStatuary.toon:
                 self.toonStatuary.deleteToon()
         self.type = None
-        del self.soundTrack
-        del self.track
-        self.parent = None
+        self.soundTrack = None
+        self.track = None
+        if not self.isEmpty():
+            self.removeNode()
         return
 
     def update(self, type):

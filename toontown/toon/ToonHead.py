@@ -1085,7 +1085,7 @@ class ToonHead(Actor.Actor):
         pass
 
     def enterEyelidsOpen(self):
-        if not self.__eyes.isEmpty():
+        if self.__eyes and not self.__eyes.isEmpty():
             self.__eyes.setTexture(self.__eyesOpen, 1)
             if self.__eyelashOpen:
                 self.__eyelashOpen.show()
