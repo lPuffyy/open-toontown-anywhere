@@ -381,6 +381,9 @@ class ConnectionRepository(
                     importSymbols.append(symbolName)
                     ownerImportSymbols[symbolName] = None
 
+                if not self.dcSuffix and moduleName.rsplit('.', 1)[-1].endswith(('AI', 'UD')):
+                    continue
+
                 self.importModule(dcImports, moduleName, importSymbols)
 
             # Now get the class definition for the owner classes named
