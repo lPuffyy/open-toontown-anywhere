@@ -35,7 +35,7 @@ def detect_platform():
         return 'win64'
     if sys_name == 'darwin':
         return 'macos-arm64' if arch in ('arm64', 'aarch64') else 'macos-x64'
-    return 'linux64'
+    return 'linux-arm64' if arch in ('arm64', 'aarch64') else 'linux64'
 
 
 def discover_server_only_modules(repo_root=REPO_ROOT):
@@ -109,7 +109,7 @@ def build_nuitka_command(
 
 def _package_dist(dist_dir, out_dir, archive_stem, plat):
     os.makedirs(out_dir, exist_ok=True)
-    if plat == 'linux64':
+    if plat in ('linux64', 'linux-arm64'):
         archive_path = os.path.join(out_dir, archive_stem + '.tar.gz')
         with tarfile.open(archive_path, 'w:gz') as tf:
             tf.add(dist_dir, arcname='ToontownAnywhere')
@@ -158,7 +158,7 @@ def write_manifest(archive_path, out_dir, plat, version, url='', sign_key_path=N
 
 def parse_args(argv=None):
     parser = argparse.ArgumentParser(description='Build native client binary with Nuitka')
-    parser.add_argument('--platform', default='auto', choices=('auto', 'win64', 'linux64', 'macos-arm64', 'macos-x64'))
+    parser.add_argument('--platform', default='auto', choices=('auto', 'win64', 'linux64', 'linux-arm64', 'macos-arm64', 'macos-x64'))
     parser.add_argument('--version', default=CLIENT_VERSION)
     parser.add_argument('--lto', default='no', choices=('yes', 'no'))
     parser.add_argument('--output-dir', default=os.path.join(REPO_ROOT, 'dist', 'native'))
