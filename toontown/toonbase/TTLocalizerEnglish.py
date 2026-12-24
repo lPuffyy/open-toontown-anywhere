@@ -46,6 +46,10 @@ GM_NAMES = ('TOON COUNCIL',
  'TOON TROOPER',
  'RESISTANCE RANGER',
  'GC')
+GM_BADGE_LABELS = ('Admin',
+ 'Developer',
+ 'Community Staff',
+ 'Official Staff')
 BuildingNametagFont = 'phase_3/models/fonts/MickeyFont'
 BuildingNametagShadow = None
 ProductPrefix = 'TT'
@@ -5029,9 +5033,9 @@ WaitingForNameSubmission = 'Submitting your name...'
 PetNameMaster = 'PetNameMasterEnglish.txt'
 PetNameIndexMAX = 2713
 PetshopUnknownName = 'Name: ???'
-PetshopDescGender = 'Gender:\t%s'
-PetshopDescCost = 'Cost:\t%s jellybeans'
-PetshopDescTrait = 'Traits:\t%s'
+PetshopDescGender = 'Gender: %s'
+PetshopDescCost = 'Cost: %s jellybeans'
+PetshopDescTrait = 'Traits: %s'
 PetshopDescStandard = 'Standard'
 PetshopCancel = lCancel
 PetshopSell = 'Sell Fish'

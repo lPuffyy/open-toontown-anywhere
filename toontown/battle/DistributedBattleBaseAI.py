@@ -76,7 +76,7 @@ class DistributedBattleBaseAI(DistributedObjectAI.DistributedObjectAI, BattleBas
         self.numNPCAttacks = 0
         self.npcAttacks = {}
         self.pets = {}
-        self.petsLoading = set()
+        self.petsLoading = {}
         self.fsm = ClassicFSM.ClassicFSM('DistributedBattleAI', [
          State.State('FaceOff', self.enterFaceOff, self.exitFaceOff, [
           'WaitForInput', 'Resume']),
@@ -147,7 +147,9 @@ class DistributedBattleBaseAI(DistributedObjectAI.DistributedObjectAI, BattleBas
             del suit.battleTrap
 
         del self.finishCallback
+        self.petsLoading.clear()
         for petProxy in list(self.pets.values()):
+            self.air.petMgr.savePet(petProxy)
             petProxy.requestDelete()
 
         DistributedObjectAI.DistributedObjectAI.delete(self)
@@ -767,7 +769,9 @@ class DistributedBattleBaseAI(DistributedObjectAI.DistributedObjectAI, BattleBas
             self.notify.warning('removeToon() - toon: %d was adjusting!' % toonId)
             self.adjustingToons.remove(toonId)
         self.toonGone = 1
+        self.petsLoading.pop(toonId, None)
         if toonId in self.pets:
+            self.air.petMgr.savePet(self.pets[toonId])
             self.pets[toonId].requestDelete()
             del self.pets[toonId]
         self.__removeResponse(toonId)
@@ -877,15 +881,15 @@ class DistributedBattleBaseAI(DistributedObjectAI.DistributedObjectAI, BattleBas
                 self.__handleSuddenExit(toonId, 0)
 
     def signupToon(self, toonId, x, y, z):
-        if self.toons.count(toonId):
-            return
-        if self.toonCanJoin():
-            if self.addToon(toonId):
-                self.__joinToon(toonId, Point3(x, y, z))
-                self.d_setMembers()
-        else:
+        if not self.toonCanJoin():
             self.notify.warning('toonRequestJoin() - not joinable')
             self.d_denyLocalToonJoin(toonId)
+            return
+        if self.toons.count(toonId):
+            return
+        if self.addToon(toonId):
+            self.__joinToon(toonId, Point3(x, y, z))
+            self.d_setMembers()
 
     def d_denyLocalToonJoin(self, toonId):
         self.notify.debug('network: denyLocalToonJoin(%d)' % toonId)
@@ -1166,7 +1170,8 @@ class DistributedBattleBaseAI(DistributedObjectAI.DistributedObjectAI, BattleBas
             self.toonAttacks[toonId] = getToonAttack(toonId, track=PETSOS, level=level, target=av)
         elif track == UN_ATTACK:
             self.notify.debug('toon: %d changed its mind' % toonId)
-            self.toonAttacks[toonId] = getToonAttack(toonId, track=UN_ATTACK)
+            # not UN_ATTACK: that sends a waiting toon back to the gag menu, and this toon may already have chosen again
+            self.toonAttacks[toonId] = getToonAttack(toonId)
             if toonId in self.responses:
                 self.responses[toonId] = 0
             validResponse = 0
@@ -1203,7 +1208,8 @@ class DistributedBattleBaseAI(DistributedObjectAI.DistributedObjectAI, BattleBas
 
     def requestPetProxy(self, av):
         toonId = self.air.getAvatarIdFromSender()
-        self.notify.info('doodle call: toon %s asked for pet %s (ignoring=%s, state=%s)' % (toonId, av, self.ignoreResponses, self.fsm.getCurrentState().getName()))
+        if not simbase.wantPets:
+            return
         if self.ignoreResponses == 1:
             self.notify.debug('requestPetProxy() - ignoring toon: %d' % toonId)
             return
@@ -1222,23 +1228,29 @@ class DistributedBattleBaseAI(DistributedObjectAI.DistributedObjectAI, BattleBas
             return
         petId = toon.getPetId()
         zoneId = self.zoneId
-        if not (petId == av and petId and toonId not in self.pets and toonId not in self.petsLoading):
-            self.notify.info('doodle call: nothing to do (toon pet %s, asked %s, already out %s, loading %s)' % (petId, av, toonId in self.pets, toonId in self.petsLoading))
         if petId == av and petId and toonId not in self.pets and toonId not in self.petsLoading:
-            self.petsLoading.add(toonId)
+            request = object()
+            self.petsLoading[toonId] = request
             air = self.air
 
+            def valid():
+                return (self.air is air and self.petsLoading.get(toonId) is request
+                        and toonId in self.activeToons
+                        and self.getToon(toonId) is toon and toon.getPetId() == petId
+                        and toonId not in self.pets)
+
             def gotPetProxy(petProxy, toonId=toonId):
-                self.petsLoading.discard(toonId)
+                stillValid = valid()
+                if self.petsLoading.get(toonId) is request:
+                    del self.petsLoading[toonId]
                 if petProxy is None:
                     self.notify.warning('error generating petProxy: %s' % petId)
-                elif self.air is None or toonId in self.pets:
+                elif not stillValid:
                     petProxy.requestDelete()
                 else:
                     self.pets[toonId] = petProxy
-                    self.notify.info('doodle call: battle doodle %s is out in zone %s' % (petId, zoneId))
 
-            air.petMgr.spawnBattleProxy(toonId, petId, zoneId, gotPetProxy)
+            air.petMgr.spawnBattleProxy(toonId, petId, zoneId, gotPetProxy, valid)
         return
 
     def suitCanJoin(self):
@@ -1752,12 +1764,14 @@ class DistributedBattleBaseAI(DistributedObjectAI.DistributedObjectAI, BattleBas
                  toon.maxHp,
                  hp[0],
                  hp[1]))
-                toon.hpOwnedByBattle = 0
                 hpDelta = hp[0] - hp[1]
                 if hpDelta >= 0:
                     toon.toonUp(hpDelta, quietly=1)
                 else:
                     toon.takeDamage(-hpDelta, quietly=1)
+                toon.hpOwnedByBattle = 0
+                toon.hp = min(toon.hp, toon.maxHp)
+                toon.d_setHp(toon.hp)
                 if toon.hp <= 0:
                     self.notify.debug('movieDone() - toon: %d was killed' % activeToon)
                     toon.inventory.zeroInv(1)

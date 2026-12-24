@@ -64,6 +64,7 @@ class DistributedBattleBase(DistributedNode, BattleBase):
         NodePath.__init__(self)
         self.assign(base.render.attachNewNode(self.uniqueBattleName('distributed-battle')))
         BattleBase.__init__(self)
+        self._battleFinished = False
         self.bossBattle = 0
         self.townBattle = townBattle
         self.__battleCleanedUp = 0
@@ -118,6 +119,7 @@ class DistributedBattleBase(DistributedNode, BattleBase):
         self.__battleCleanedUp = 0
         self.reparentTo(base.render)
         self._skippingRewardMovie = False
+        self._battleFinished = False
 
     def storeInterval(self, interval, name):
         if name in self.activeIntervals:
@@ -668,7 +670,8 @@ class DistributedBattleBase(DistributedNode, BattleBase):
          targetIndices)
         if self.localToonActive() and localToonInList == 1 and self._townBattleEntered():
             if unAttack == 1 and self.fsm.getCurrentState().getName() == 'WaitForInput':
-                if self.townBattle.fsm.getCurrentState().getName() != 'Attack':
+                # every choice resends all toons' attacks, so UN_ATTACK also arrives while this toon is in a submenu
+                if self.townBattle.fsm.getCurrentState().getName() == 'AttackWait':
                     self.townBattle.setState('Attack')
 
             self.townBattle.updateChosenAttacks(self.townBattleAttacks[0], self.townBattleAttacks[1], self.townBattleAttacks[2], self.townBattleAttacks[3])
@@ -1608,15 +1611,36 @@ class DistributedBattleBase(DistributedNode, BattleBase):
         self.lockoutNodePath.removeNode()
         del self.lockoutNodePath
 
+    _NO_COLLISION_STATES = (
+        'Reward',
+        'BuildingReward',
+        'MintReward',
+        'FactoryReward',
+        'StageReward',
+        'CountryClubReward',
+        'Resume',
+    )
+
+    def _canEnableCollision(self):
+        if self._battleFinished or self.fsm is None:
+            return False
+        currState = self.fsm.getCurrentState()
+        if currState is None:
+            return False
+        return currState.getName() not in self._NO_COLLISION_STATES
+
     def enableCollision(self):
+        if not self._canEnableCollision():
+            self.disableCollision()
+            return
         self.lockoutNodePath.reparentTo(self)
         if len(self.toons) < 4:
             self.accept(self.getCollisionName(), self.__handleLocalToonCollision)
 
     def __handleLocalToonCollision(self, collEntry):
         self.notify.debug('localToonCollision')
-        if self.fsm.getCurrentState().getName() == 'Off':
-            self.notify.debug('ignoring collision in Off state')
+        if self.fsm.getCurrentState().getName() == 'Off' or not self._canEnableCollision():
+            self.notify.debug('ignoring collision in %s state' % self.fsm.getCurrentState().getName())
             return
 
         if not base.localAvatar.wantBattles:

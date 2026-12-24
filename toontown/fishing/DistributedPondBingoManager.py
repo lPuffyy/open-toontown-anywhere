@@ -348,9 +348,7 @@ class DistributedPondBingoManager(DistributedObject.DistributedObject, FSM.FSM):
             self.card.setBingo()
             self.card.removeGame()
             self.card.setGameOver(TTLocalizer.FishBingoVictory)
-        spot = self.pond.getLocalToonSpot()
-        if spot:
-            spot.setJarAmount(self.jackpot)
+        # Jellybean payout arrives from the AI via addMoney -> moneyChange.
         self.jackpot = 0
         self.lastCatch = None
         self.showCard()

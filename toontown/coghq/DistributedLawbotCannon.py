@@ -560,9 +560,21 @@ class DistributedLawbotCannon(DistributedObject.DistributedObject):
         sc = self.toonScale
         self.toonHead.setScale(render, sc[0], sc[1], sc[2])
 
+    def __isAvatarAvailable(self, avatar):
+        if not avatar:
+            return False
+        if hasattr(avatar, 'isEmpty') and avatar.isEmpty():
+            return False
+        isDeleted = getattr(avatar, 'isDeleted', None)
+        if callable(isDeleted) and isDeleted():
+            return False
+        if getattr(avatar, 'Avatar_deleted', 0) or getattr(avatar, 'Toon_deleted', 0):
+            return False
+        return True
+
     def exitCannon(self, avId):
         self.__unmakeGui()
-        if self.avId == avId and self.av and not self.av.isEmpty() and not self.av.isDeleted():
+        if self.avId == avId and self.__isAvatarAvailable(self.av):
             self.av.reparentTo(render)
             self.__resetToonToCannon(self.av)
 
@@ -595,23 +607,23 @@ class DistributedLawbotCannon(DistributedObject.DistributedObject):
             self.b_setLanded()
 
     def __stopCollisionHandler(self, avatar):
-        if avatar:
-            if not avatar.isEmpty() and not avatar.isDeleted():
-                avatar.loop('neutral')
-                if avatar == base.localAvatar:
-                    avatar.collisionsOn()
-            if self.flyColNode:
-                self.flyColNode = None
-            self.flyColSphere = None
-            if self.flyColNodePath:
-                base.cTrav.removeCollider(self.flyColNodePath)
-                self.flyColNodePath.removeNode()
-                self.flyColNodePath = None
-            self.handler = None
+        if self.__isAvatarAvailable(avatar):
+            avatar.loop('neutral')
+            if avatar == base.localAvatar:
+                avatar.collisionsOn()
+        if self.flyColNode:
+            self.flyColNode = None
+        self.flyColSphere = None
+        if self.flyColNodePath:
+            base.cTrav.removeCollider(self.flyColNodePath)
+            self.flyColNodePath.removeNode()
+            self.flyColNodePath = None
+        self.handler = None
+        self.ignore(self.uniqueName('cannonHit'))
         return
 
     def __setToonUpright(self, avatar, pos = None):
-        if avatar:
+        if self.__isAvatarAvailable(avatar):
             if not pos:
                 pos = avatar.getPos(render)
             avatar.setPos(render, pos)
@@ -636,7 +648,7 @@ class DistributedLawbotCannon(DistributedObject.DistributedObject):
         if self.av != None:
             self.__stopFlyTask(self.av.doId)
             self.__stopCollisionHandler(self.av)
-            if self.av.isEmpty() or self.av.isDeleted():
+            if not self.__isAvatarAvailable(self.av):
                 self.ignore(self.av.uniqueName('disable'))
                 self.__destroyToonModels()
                 self.av = None

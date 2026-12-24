@@ -650,14 +650,12 @@ class EstateManagerAI(DistributedObjectAI.DistributedObjectAI):
 
 
     def __cleanupActivatedPets(self, estate):
-        # [CUSTOM - anywhere]: save and delete offline alt-toon pets activated by LoadEstateOperation
-        for petId in getattr(estate, 'activatedPetIds', []):
-            pet = self.air.doId2do.get(petId)
-            if pet is not None and not pet.isDeleted():
-                petMgr = getattr(self.air, 'petMgr', None)
-                if petMgr is not None and hasattr(petMgr, 'savePet'):
-                    petMgr.savePet(pet)
-                pet.requestDelete()
+        estate.petActivationClosed = True
+        petMgr = getattr(self.air, 'petMgr', None)
+        if petMgr is not None:
+            petMgr.cancelEstatePets(estate)
+            for pet in list(estate.activatedPets.values()):
+                petMgr.retireEstatePet(estate, pet)
 
     def __deleteEstate(self, avId):
         # remove all our objects from the stateserver

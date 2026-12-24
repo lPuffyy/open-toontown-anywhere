@@ -368,7 +368,8 @@ class DistributedGagTree(DistributedPlantBase.DistributedPlantBase):
                 curTrack, curLevel = GardenGlobals.getTreeTrackAndLevel(gagTree.typeIndex)
                 if curTrack == myTrack:
                     levelsInTrack.append(curLevel)
-                    levelTreeDict[curLevel] = gagTree
+                    if curLevel not in levelTreeDict or gagTree.isGTEFullGrown():
+                        levelTreeDict[curLevel] = gagTree
 
         for levelToTest in range(myLevel):
             if levelToTest not in levelsInTrack:

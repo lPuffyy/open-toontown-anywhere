@@ -338,13 +338,24 @@ class DistributedToon(DistributedPlayer.DistributedPlayer, Toon.Toon, Distribute
 
     def setGM(self, type):
         wasGM = self._isGM
+        formerType = self._gmType
         self._isGM = type != 0
         self._gmType = None
         if self._isGM:
             self._gmType = type - 1
-        if self._isGM != wasGM:
+        if self._isGM != wasGM or self._gmType != formerType:
             self._handleGMName()
+            messenger.send('toonGMChanged-%d' % self.doId, [self.getGM()])
         return
+
+    def isGM(self):
+        return bool(self._isGM)
+
+    def getGM(self):
+        return (self._gmType + 1) if self._isGM and self._gmType is not None else 0
+
+    def getGMType(self):
+        return self._gmType
 
     def setExperience(self, experience):
         self.experience = Experience.Experience(experience, self)
@@ -2754,7 +2765,7 @@ class DistributedToon(DistributedPlayer.DistributedPlayer, Toon.Toon, Distribute
         return newText
 
     def toonUp(self, hpGained, hasInteractivePropBonus = False):
-        if self.hp == None or hpGained < 0:
+        if self.hp is None or self.maxHp is None or hpGained < 0:
             return
         oldHp = self.hp
         if self.hp + hpGained <= 0:
@@ -2819,31 +2830,30 @@ class DistributedToon(DistributedPlayer.DistributedPlayer, Toon.Toon, Distribute
     def _handleGMName(self):
         name = self._name
         self.setDisplayName(name)
+        self.removeGMIcon()
         if self._isGM:
-            self.setNametagStyle(5)
             self.setGMIcon(self._gmType)
-            self.gmToonLockStyle = True
-        else:
-            self.gmToonLockStyle = False
-            self.removeGMIcon()
-            self.setNametagStyle(0)
 
     def setGMIcon(self, gmType = None):
         if hasattr(self, 'gmIcon') and self.gmIcon:
             return
-        if not gmType:
+        if gmType is None:
             gmType = self._gmType
-        iconInfo = (('phase_3.5/models/gui/tt_m_gui_gm_toontroop_whistle', '**/*whistleIcon*', 4),
-         ('phase_3.5/models/gui/tt_m_gui_gm_toontroop_whistle', '**/*whistleIcon*', 4),
-         ('phase_3.5/models/gui/tt_m_gui_gm_toonResistance_fist', '**/*fistIcon*', 4),
-         ('phase_3.5/models/gui/tt_m_gui_gm_toontroop_getConnected', '**/*whistleIcon*', 4))
-        if gmType > len(iconInfo) - 1:
+        iconInfo = ToontownGlobals.GM_ICON_INFO
+        if gmType is None or gmType < 0 or gmType >= len(iconInfo):
             return
         modelName, searchString, scale = iconInfo[gmType]
-        icons = loader.loadModel(modelName)
-        self.gmIcon = icons.find(searchString)
+        icons = loader.loadModel(modelName, okMissing=True)
+        if not icons:
+            return
+        found = icons.find(searchString)
+        if found.isEmpty():
+            icons.removeNode()
+            return
+        self.gmIcon = found
         self.gmIcon.setScale(scale)
         self.gmIcon.reparentTo(self.nametag.getNameIcon())
+        icons.removeNode()
         self.setTrophyScore(self.trophyScore)
         self.gmIcon.setZ(-2.5)
         self.gmIcon.setY(0.0)
@@ -2854,10 +2864,13 @@ class DistributedToon(DistributedPlayer.DistributedPlayer, Toon.Toon, Distribute
 
     def setGMPartyIcon(self):
         gmType = self._gmType
-        iconInfo = ('phase_3.5/models/gui/tt_m_gui_gm_toonResistance_fist', 'phase_3.5/models/gui/tt_m_gui_gm_toontroop_whistle', 'phase_3.5/models/gui/tt_m_gui_gm_toonResistance_fist', 'phase_3.5/models/gui/tt_m_gui_gm_toontroop_getConnected')
-        if gmType > len(iconInfo) - 1:
+        iconInfo = ToontownGlobals.GM_PARTY_ICON_MODELS
+        if gmType is None or gmType < 0 or gmType >= len(iconInfo):
             return
-        self.gmIcon = loader.loadModel(iconInfo[gmType])
+        model = loader.loadModel(iconInfo[gmType], okMissing=True)
+        if not model:
+            return
+        self.gmIcon = model
         self.gmIcon.reparentTo(self.nametag.getNameIcon())
         self.gmIcon.setScale(3.25)
         self.setTrophyScore(self.trophyScore)
@@ -2932,10 +2945,7 @@ class DistributedToon(DistributedPlayer.DistributedPlayer, Toon.Toon, Distribute
                 usedStopped = True
             else:
                 self.disableAvatarControls()
-        self.setTeleporting(True)
-
         def onTeleportInDone():
-            self.setTeleporting(False)
             if usedStopped and place is not None and hasattr(place, 'fsm') and place.fsm.getCurrentState().getName() == 'stopped':
                 place.fsm.request('walk')
             elif wasWalk and not usedStopped:

@@ -51,7 +51,8 @@ for word in spellbook['words']:
     accessLevel = word['access']
 
     if accessLevel not in list(OTPGlobals.AccessLevelName2Int.keys()):
-        break
+        print(f"ToontownMagicWordManagerAI: Unknown access level '{accessLevel}' for '{name}' in config/spellbook.json, skipping.")
+        continue
 
     try:
         wordInfo = MagicWordIndex[str(name.lower())]
@@ -78,10 +79,54 @@ class ToontownMagicWordManagerAI(DistributedObjectAI.DistributedObjectAI):
             self.notify.warning('requestExecuteMagicWord: Magic Word use requested but invoker avatar is non-existent!')
             return
 
+        # Reject accounts with no staff access before looking up targets or words
+        invokerAccess = toon.getAccessLevel()
+        if invokerAccess <= OTPGlobals.AccessLevelName2Int.get('NO_ACCESS', 0):
+            self.generateResponse(avId=avId, responseType="NoAccess")
+            return
+
         # Same thing with the Toontorial. Magic Words are strictly forbidden here
         # Tell the user they can't use it because they're in the Toontorial
         if hasattr(self.air, 'tutorialManager') and avId in self.air.tutorialManager.playerDict:
             self.generateResponse(avId=avId, responseType="Tutorial")
+            return
+
+        # Separate the word from its arguments and verify access BEFORE inspecting targets
+        # so lower-tier accounts cannot probe other players' access levels.
+        magicWord, args = (magicWord.split(' ', 1) + [''])[:2]
+        magicWord = magicWord.lower()
+
+        magicWordInfo = MagicWordIndex.get(magicWord)
+        if magicWordInfo is None:
+            self.generateResponse(avId=avId, responseType="BadWord")
+            return
+
+        requiredAccess = OTPGlobals.AccessLevelName2Int.get(magicWordInfo['access'], 400)
+        if invokerAccess < requiredAccess:
+            self.generateResponse(avId=avId, responseType="NoAccess")
+            return
+
+        # Restrict server-wide and rank-wide targeting to ADMIN and above
+        if affectType in (AFFECT_SERVER, AFFECT_RANK) and invokerAccess < OTPGlobals.AccessLevelName2Int.get('ADMIN', 300):
+            self.generateResponse(avId=avId, responseType="NoAccess")
+            return
+
+        # If a config option disables cheaty Magic Words and ours is deemed cheaty, let the invoker know
+        if hasattr(self.air, 'nonCheaty') and self.air.nonCheaty:
+            if not magicWordInfo['administrative']:
+                self.generateResponse(avId=avId, responseType="NonCheaty")
+                return
+
+        # If the affectRange circumstance made by the invoker is not allowed, let them know about it
+        # This kind of thing is good to make sure that words that shouldn't really have a particular target don't end
+        # up getting used in mass. For example, you don't want to use a word intended to kill a Cog Boss on other Toons
+        if affectRange not in magicWordInfo['affectRange']:
+            self.generateResponse(avId=avId, responseType="RestrictionOther")
+            return
+
+        # Reject group targeting (zone/server/rank) for self-only commands
+        if magicWordInfo['affectRange'] == [AFFECT_SELF] and affectType != AFFECT_NORMAL:
+            self.generateResponse(avId=avId, responseType="RestrictionOther")
             return
 
         # Our Magic Word affectRange is either SELF (the invoker) or BOTH (invoker and a target)
@@ -135,41 +180,34 @@ class ToontownMagicWordManagerAI(DistributedObjectAI.DistributedObjectAI):
             self.generateResponse(avId=avId, responseType="NoTarget")
             return
 
-        # Access level of the invoker
-        invokerAccess = int(round(toon.getAccessLevel(), -2))
-
         # Access level of the selected target, if we have one
         targetAccess = 0
         if lastClickedAvId and lastClickedToon:
             targetAccess = lastClickedToon.getAccessLevel()
 
-        # Now that we have all the avIds of who we want to target with this Magic Word, let's run some sanity checks
-        # First things first, let's make sure the invoker is allowed to target who they want to target
+        # Filter target list without mutating it during iteration; compare raw access levels directly
+        allowedTargets = []
         for targetId in targetIds:
-            # Of course the invoker has access to target themselves
             if targetId == avId:
+                allowedTargets.append(targetId)
                 continue
-            # If our target DistributedObject doesn't exist anymore for whatever reason, just ignore them
             targetToon = self.air.doId2do.get(targetId)
             if not targetToon:
                 continue
-            # Get the Access Level of the target and round it to the nearest 100th
-            # This kind of thing is useful for roles like BUILDER, that are technically higher than USER
-            # They should have more perms than USERS, but shouldn't be allowed to target them
-            targetAccess = int(round(targetToon.getAccessLevel(), -2))
-            # If the Access Level of the target is greater than or equal to than that of the invoker, remove them
-            if targetAccess >= invokerAccess:
-                targetIds.remove(targetId)
+            if targetToon.getAccessLevel() >= invokerAccess:
                 continue
+            allowedTargets.append(targetId)
+        targetIds = allowedTargets
 
         # Function that returns a readable name in place of the Toon's Access Level
         def getAccessName(accessLevel):
-            return OTPGlobals.AccessLevelDebug2Name.get(OTPGlobals.AccessLevelInt2Name.get(accessLevel))
+            name = OTPGlobals.AccessLevelInt2Name.get(accessLevel)
+            return OTPGlobals.AccessLevelDebug2Name.get(name, str(accessLevel))
 
         # If, after the previous check, we don't have any more targets, let's inform the invoker about it
         if len(targetIds) == 0:
             # If affectType is NORMAL, let the invoker know what their Access Level is compared to their target
-            if (affectRange in (AFFECT_OTHER, AFFECT_BOTH)) and affectType == AFFECT_NORMAL:
+            if (affectRange in (AFFECT_OTHER, AFFECT_BOTH)) and affectType == AFFECT_NORMAL and lastClickedToon:
                 # Parse the Access Level of the invoker and target
                 parsedTargetAccess = getAccessName(targetAccess)
                 parsedInvokerAccess = getAccessName(invokerAccess)
@@ -182,42 +220,13 @@ class ToontownMagicWordManagerAI(DistributedObjectAI.DistributedObjectAI):
                 self.generateResponse(avId=avId, responseType="NoAccessToTarget")
             return
 
-        # We're finally done determining everything related to the targets. Finally, let's get into the word itself
-        # We start by separating the word used from it's arguments
-        magicWord, args = (magicWord.split(' ', 1) + [''])[:2]
-
-        # Get the name of the word in lowercase
-        magicWord = magicWord.lower()
-
-        # Lookup the info for this word
-        magicWordInfo = MagicWordIndex[magicWord]
-
-        # Make sure the invoker has a high enough Access Level to use this Magic Word in the first place
-        # If they don't, them let them know about it
-        if toon.getAccessLevel() < OTPGlobals.AccessLevelName2Int.get(magicWordInfo['access']):
-            self.generateResponse(avId=avId, responseType="NoAccess")
-            return
-
-        # If a config option disables cheaty Magic Words and ours is deemed cheaty, let the invoker know
-        if hasattr(self.air, 'nonCheaty') and self.air.nonCheaty:
-            if not magicWordInfo['administrative']:
-                self.generateResponse(avId=avId, responseType="NonCheaty")
-                return
-
-        # If the affectRange circumstance made by the invoker is not allowed, let them know about it
-        # This kind of thing is good to make sure that words that shouldn't really have a particular target don't end
-        # up getting used in mass. For example, you don't want to use a word intended to kill a Cog Boss on other Toons
-        if affectRange not in magicWordInfo['affectRange']:
-            self.generateResponse(avId=avId, responseType="RestrictionOther")
-            return
-
         # Get the arguments the Magic Word will accept
         commandArgs = magicWordInfo['args']
 
         # Determine the max and min amount of arguments the word will accept
         maxArgs = len(commandArgs)
         minArgs = 0
-        argList = args.split(None, maxArgs-1)
+        argList = args.split(None, maxArgs - 1) if maxArgs > 0 else args.split()
         for argSet in commandArgs:
             isRequired = argSet[ARGUMENT_REQUIRED]
             if isRequired:

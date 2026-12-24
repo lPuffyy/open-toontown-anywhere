@@ -38,6 +38,7 @@ class Place(StateData, FriendsListManager):
         self.zoneId = None
         self.trialerFA = None
         self._tiToken = None
+        self._doorInWaitEvent = None
         self._leftQuietZoneLocalCallbacks = PriorityCallbacks()
         self._leftQuietZoneSubframeCall = None
         self._setZoneCompleteLocalCallbacks = PriorityCallbacks()
@@ -53,6 +54,7 @@ class Place(StateData, FriendsListManager):
 
     def unload(self):
         taskMgr.remove('resumeFacilityPosition-%s' % id(self))
+        self._cleanupDoorInWait()
         taskMgr.remove(self._sleepBookCloseTaskName())
         StateData.unload(self)
         FriendsListManager.unload(self)
@@ -596,14 +598,60 @@ class Place(StateData, FriendsListManager):
     def exitTrialerFAReject(self):
         pass
 
+    def _doorInWatchdogName(self):
+        return 'doorInWatchdog-%s' % id(self)
+
+    def _cleanupDoorInWait(self):
+        taskMgr.remove(self._doorInWatchdogName())
+        if self._doorInWaitEvent:
+            self.ignore(self._doorInWaitEvent)
+            self._doorInWaitEvent = None
+
     def enterDoorIn(self, requestStatus):
         NametagGlobals.setMasterArrowsOn(0)
-        door = base.cr.doId2do.get(requestStatus['doorDoId'])
-        door.readyToExit()
         base.localAvatar.obscureMoveFurnitureButton(1)
         base.localAvatar.startQuestMap()
+        self._cleanupDoorInWait()
+        doorDoId = requestStatus.get('doorDoId')
+        door = base.cr.doId2do.get(doorDoId)
+        if door is not None:
+            door.readyToExit()
+            taskMgr.doMethodLater(6.0, self._doorInWatchdog, self._doorInWatchdogName(), extraArgs=[requestStatus], appendTask=True)
+        else:
+            self.notify.warning('enterDoorIn: door %s missing (zone=%s, where=%s, objs=%d)' % (doorDoId, getattr(self, 'zoneId', None), requestStatus.get('where'), len(base.cr.doId2do)))
+            base.transitions.fadeScreen(1.0)
+            if doorDoId is not None:
+                self._doorInWaitEvent = 'generate-%d' % doorDoId
+                self.acceptOnce(self._doorInWaitEvent, self._handleDoorInGenerated, [requestStatus])
+            taskMgr.doMethodLater(2.0, self._doorInWatchdog, self._doorInWatchdogName(), extraArgs=[requestStatus], appendTask=True)
+
+    def _handleDoorInGenerated(self, requestStatus, door = None):
+        self._cleanupDoorInWait()
+        if not hasattr(self, 'fsm') or self.fsm.getCurrentState().getName() != 'doorIn':
+            return
+        door = door or base.cr.doId2do.get(requestStatus.get('doorDoId'))
+        if door is not None:
+            door.readyToExit()
+            taskMgr.doMethodLater(6.0, self._doorInWatchdog, self._doorInWatchdogName(), extraArgs=[requestStatus], appendTask=True)
+        else:
+            self._handleMissingDoorIn(requestStatus)
+
+    def _doorInWatchdog(self, requestStatus, task):
+        self._cleanupDoorInWait()
+        if hasattr(self, 'fsm') and self.fsm.getCurrentState().getName() == 'doorIn':
+            self.notify.warning('enterDoorIn: timed out waiting for door %s (zone=%s, where=%s, objs=%d)' % (requestStatus.get('doorDoId'), getattr(self, 'zoneId', None), requestStatus.get('where'), len(base.cr.doId2do)))
+            self._handleMissingDoorIn(requestStatus)
+        return Task.done
+
+    def _handleMissingDoorIn(self, requestStatus):
+        base.localAvatar.setAnimState('neutral')
+        base.localAvatar.b_setParent(ToontownGlobals.SPRender)
+        base.transitions.irisIn()
+        if hasattr(self, 'fsm') and self.fsm.getCurrentState().getName() == 'doorIn':
+            self.fsm.request('walk')
 
     def exitDoorIn(self):
+        self._cleanupDoorInWait()
         NametagGlobals.setMasterArrowsOn(1)
         base.localAvatar.obscureMoveFurnitureButton(-1)
 

@@ -56,14 +56,38 @@ class DistributedHouseDoor(DistributedDoor.DistributedDoor):
         self.acceptOnce('clearOutToonInterior', self.doorTrigger)
         self.zoneDoneLoading = 0
 
+    def readyToExit(self):
+        base.transitions.fadeScreen(1.0)
+        if self.doorType == DoorTypes.EXT_STANDARD and not self.getBuilding():
+            self.acceptOnce('houseLoaded-%d' % self.houseId, self._sendReadyToExit)
+            return
+        if self.doorType == DoorTypes.INT_STANDARD and render.find('**/leftDoor;+s').isEmpty():
+            self.acceptOnce('houseInteriorLoaded-%d' % self.zoneId, self._sendReadyToExit)
+            return
+        self._sendReadyToExit()
+
+    def _sendReadyToExit(self):
+        if not self.isDisabled():
+            self.sendUpdate('requestExit')
+
     def getBuilding(self, allowEmpty = False):
-        if 'building' not in self.__dict__:
+        if 'building' not in self.__dict__ or self.building is None or self.building.isEmpty():
+            building = None
             if self.doorType == DoorTypes.INT_STANDARD:
                 door = render.find('**/leftDoor;+s')
-                self.building = door.getParent()
+                if not door.isEmpty():
+                    building = door.getParent()
             elif self.doorType == DoorTypes.EXT_STANDARD:
                 if self.houseId:
-                    self.building = self.cr.playGame.hood.loader.houseId2house.get(self.houseId, None)
+                    hood = getattr(self.cr.playGame, 'hood', None)
+                    loader = getattr(hood, 'loader', None)
+                    if loader is not None and hasattr(loader, 'houseId2house'):
+                        building = loader.houseId2house.get(self.houseId, None)
+            if building is not None and not building.isEmpty():
+                self.building = building
+            else:
+                self.__dict__.pop('building', None)
+                return None
         if allowEmpty:
             return self.building
         return self.building
@@ -78,6 +102,8 @@ class DistributedHouseDoor(DistributedDoor.DistributedDoor):
             otherNP = render.find('**/door_origin')
         elif self.doorType == DoorTypes.EXT_STANDARD:
             building = self.getBuilding()
+            if building is None:
+                return NodePath()
             otherNP = building.find('**/door')
             if otherNP.isEmpty():
                 otherNP = building.find('**/door_origin')

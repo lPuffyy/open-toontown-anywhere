@@ -226,8 +226,8 @@ class PlayGame(StateData.StateData):
         if shardId != None:
             self.doneStatus = doneStatus
             self.areaWatchdog.start(doneStatus)
-            messenger.send(self.doneEvent)
             base.transitions.fadeOut(0)
+            messenger.send(self.doneEvent)
             return
         if doneStatus['where'] == 'party':
             self.getPartyZoneAndGoToParty(doneStatus['avId'], doneStatus['zoneId'])
