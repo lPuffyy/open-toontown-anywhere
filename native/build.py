@@ -191,6 +191,9 @@ def main(argv=None):
     if os.path.isdir(overlay):
         existing_pp = env.get('PYTHONPATH', '')
         env['PYTHONPATH'] = overlay + (os.pathsep + existing_pp if existing_pp else '')
+    if plat == 'linux-arm64':
+        # AArch64 BL/R_AARCH64_CALL26 is limited to +/-128 MB; lld emits range-extension thunks.
+        env['LDFLAGS'] = (env.get('LDFLAGS', '') + ' -fuse-ld=lld').strip()
 
     subprocess.check_call(cmd, cwd=REPO_ROOT, env=env)
 

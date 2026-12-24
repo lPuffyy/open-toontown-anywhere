@@ -106,7 +106,7 @@ jobs:
         if: matrix.plat == 'linux64' || matrix.plat == 'linux-arm64'
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq xvfb patchelf ccache libgl1 libopenal1 libx11-6 libxrandr2 libxcursor1 libsquish0 libode8 libegl1 libfreetype6 libharfbuzz0b libpng16-16 libjpeg-turbo8
+          sudo apt-get install -y -qq xvfb patchelf ccache lld libgl1 libopenal1 libx11-6 libxrandr2 libxcursor1 libsquish0 libode8 libegl1 libfreetype6 libharfbuzz0b libpng16-16 libjpeg-turbo8
 
       - name: Install macOS build helpers
         if: matrix.plat == 'macos-arm64'
