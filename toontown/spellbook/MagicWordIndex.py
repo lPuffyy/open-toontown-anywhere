@@ -1144,8 +1144,8 @@ class EndParty(MagicWord):
 
 class SpawnFieldOffice(MagicWord):
     aliases = ["spawnfo", "fieldoffice", "spawncogdo"]
-    desc = "Spawns a Lawbot or Sellbot Field Office on a street building in your current street."
-    advancedDesc = "~spawnfo [l|s] [block]. Defaults to a Lawbot ('l') Field Office on a random toon building."
+    desc = "Spawns a Lawbot, Sellbot, or Cashbot Field Office on a street building in your current street."
+    advancedDesc = "~spawnfo [l|s|m] [block]. Defaults to a Lawbot ('l') Field Office on a random toon building."
     accessLevel = 'DEVELOPER'
     execLocation = MagicWordConfig.EXEC_LOC_SERVER
     affectRange = [MagicWordConfig.AFFECT_SELF]
@@ -1159,8 +1159,10 @@ class SpawnFieldOffice(MagicWord):
             track = 'l'
         elif deptArg in ('s', 'sell', 'sellbot'):
             track = 's'
+        elif deptArg in ('m', 'cash', 'cashbot'):
+            track = 'm'
         else:
-            return "Unknown department '%s'. Use 'l' (Lawbot) or 's' (Sellbot)." % args[0]
+            return "Unknown department '%s'. Use 'l' (Lawbot), 's' (Sellbot), or 'm' (Cashbot)." % args[0]
 
         zoneId = ZoneUtil.getBranchZone(toon.zoneId)
         sp = self.air.suitPlanners.get(zoneId)
@@ -1186,7 +1188,7 @@ class SpawnFieldOffice(MagicWord):
 
         difficulty = sp.SuitHoodInfo[sp.hoodInfoIdx][sp.SUIT_HOOD_INFO_LVL][-1]
         sp.cogdoTakeOver(target.block, track, difficulty, 1)
-        label = 'Lawbot' if track == 'l' else 'Sellbot'
+        label = {'l': 'Lawbot', 's': 'Sellbot', 'm': 'Cashbot'}[track]
         return f"Spawning a {label} Field Office on block {target.block} (zone {zoneId})."
 
 

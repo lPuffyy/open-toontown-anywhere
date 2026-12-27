@@ -729,8 +729,9 @@ class DistributedSuitPlannerAI(DistributedObjectAI.DistributedObjectAI, SuitPlan
         building.suitTakeOver(suitTrack, difficulty, buildingHeight)
 
     def chooseCogdoTrack(self):
+        # Cashbot ('m') Field Offices are still being tested: only ~fieldoffice makes them unless cogdo-tracks lists 'm'.
         raw = config.GetString('cogdo-tracks', 's,l')
-        allowed = [t.strip() for t in raw.split(',') if t.strip() in ('s', 'l')]
+        allowed = [t.strip() for t in raw.split(',') if t.strip() in ('s', 'l', 'm')]
         if not allowed:
             allowed = ['s', 'l']
         return random.choice(allowed)
