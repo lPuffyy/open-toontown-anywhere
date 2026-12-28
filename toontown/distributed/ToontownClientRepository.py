@@ -956,11 +956,11 @@ class ToontownClientRepository(OTPClientRepository.OTPClientRepository):
             self.estateMgr.removeFriend(base.localAvatar.doId, avatarId)
         except Exception:
             pass
-        for pair in base.localAvatar.friendsList:
-            friendId = pair[0]
-            if friendId == avatarId:
-                base.localAvatar.friendsList.remove(pair)
-                return
+        base.localAvatar.friendsList = [
+            pair for pair in base.localAvatar.friendsList if pair[0] != avatarId
+        ]
+        messenger.send('friendsListChanged')
+        Avatar.reconsiderAllUnderstandable()
 
     def clearFriendState(self):
         self.friendsMap = {}

@@ -600,6 +600,8 @@ class DistributedGolfGreenGame(BattleBlocker.BattleBlocker):
             messenger.send(self.doneEvent)
         camera.reparentTo(base.localAvatar)
         base.camLens.setAspectRatio(base.getAspectRatio())
+        if hasattr(base.localAvatar, 'stopCameraFovLerp'):
+            base.localAvatar.stopCameraFovLerp()
         base.camLens.setFov(base.localAvatar.fov)
         base.localAvatar.startUpdateSmartCamera()
 
@@ -616,6 +618,8 @@ class DistributedGolfGreenGame(BattleBlocker.BattleBlocker):
         self.ignore('mouse1')
         camera.reparentTo(base.localAvatar)
         base.camLens.setAspectRatio(base.getAspectRatio())
+        if hasattr(base.localAvatar, 'stopCameraFovLerp'):
+            base.localAvatar.stopCameraFovLerp()
         base.camLens.setFov(base.localAvatar.fov)
         base.localAvatar.startUpdateSmartCamera()
         base.cr.playGame.getPlace().fsm.request('walk')
@@ -1466,6 +1470,8 @@ class DistributedGolfGreenGame(BattleBlocker.BattleBlocker):
         import math
         asp = base.getAspectRatio()
         base.camLens.setAspectRatio(asp)
+        if hasattr(base.localAvatar, 'stopCameraFovLerp'):
+            base.localAvatar.stopCameraFovLerp()
         base.camLens.setFov(min(150.0, 2.0 * math.degrees(math.atan(math.tan(math.radians(46.8265) / 2.0) * asp))))
         self.focusPoint.setPos(0, 12, 27)
         self.focusPoint.setH(180)
@@ -1476,8 +1482,8 @@ class DistributedGolfGreenGame(BattleBlocker.BattleBlocker):
         timeleft = time - timePassed
         self.timeTotal = time
         if localAvatar.doId in avIds and localAvatar.doId not in self.joinedToons:
-            self.__startGame()
             base.cr.playGame.getPlace().fsm.request('stopped')
+            self.__startGame()
             self.sendUpdate('requestBoard', [0])
             if not self.hasEntered:
                 self.level.countryClub.showInfoText(TTLocalizer.BustACogInstruction)

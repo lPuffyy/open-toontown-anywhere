@@ -28,8 +28,9 @@ class CatalogToonStatueItem(CatalogGardenItem.CatalogGardenItem):
         return (model, ival)
 
     def cleanupPicture(self):
-        self.pictureToonStatue.deleteToon()
-        self.pictureToonStatue = None
+        if self.pictureToonStatue is not None:
+            self.pictureToonStatue.deleteToon()
+            self.pictureToonStatue = None
         CatalogGardenItem.CatalogGardenItem.cleanupPicture(self)
         return
 
@@ -56,8 +57,11 @@ class CatalogToonStatueItem(CatalogGardenItem.CatalogGardenItem):
         return self.statueList
 
     def deleteAllToonStatues(self):
+        if not hasattr(self, 'statueList'):
+            return
         while len(self.statueList):
             item = self.statueList[0]
-            if item.pictureToonStatue:
+            if item.pictureToonStatue is not None:
                 item.pictureToonStatue.deleteToon()
+                item.pictureToonStatue = None
             self.statueList.remove(item)

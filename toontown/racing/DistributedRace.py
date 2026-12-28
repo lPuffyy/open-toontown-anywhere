@@ -138,12 +138,19 @@ class DistributedRace(DistributedObject.DistributedObject):
         for i in range(5):
             base.loader.tick()
 
+    def _cleanupGagEffects(self):
+        if getattr(self, 'piejectileManager', None) is not None:
+            self.piejectileManager.delete()
+        if getattr(self, 'effectManager', None) is not None:
+            self.effectManager.delete()
+
     def disable(self):
         self.notify.debug('disable %s' % self.doId)
         if self.musicTrack:
             self.musicTrack.finish()
         self.raceMusic.stop()
         self.stopSky()
+        self._cleanupGagEffects()
         if self.sky is not None:
             self.sky.removeNode()
         if self.dummyNode:
@@ -169,6 +176,7 @@ class DistributedRace(DistributedObject.DistributedObject):
 
     def delete(self):
         self.notify.debug('delete %s' % self.doId)
+        self._cleanupGagEffects()
         if self.gui:
             self.gui.destroy()
             self.gui = None
@@ -179,7 +187,6 @@ class DistributedRace(DistributedObject.DistributedObject):
                 i.delete()
                 del i
 
-        self.piejectileManager.delete()
         if self.curveTs:
             del self.curveTs
         if self.curvePoints:
@@ -301,8 +308,13 @@ class DistributedRace(DistributedObject.DistributedObject):
         return
 
     def shootPiejectile(self, sourceId, targetId, type = 0):
+        if self.geom is None or not hasattr(self, 'fsm'):
+            return
+        curState = self.fsm.getCurrentState()
+        if curState is None or curState.getName() in ('leave', 'leaving'):
+            return
         kart = base.cr.doId2do.get(self.kartMap.get(sourceId, None), None)
-        if kart:
+        if kart and not kart.isEmpty():
             self.piejectileManager.addPiejectile(sourceId, targetId, type)
         return
 
@@ -626,6 +638,7 @@ class DistributedRace(DistributedObject.DistributedObject):
     def enterLeave(self):
         kart = base.cr.doId2do.get(self.kartMap.get(localAvatar.doId, None), None)
         taskMgr.remove('raceWatcher')
+        self._cleanupGagEffects()
         self.gui.disable()
         if self.localKart:
             self.localKart.disableControls()

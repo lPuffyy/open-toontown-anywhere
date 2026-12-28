@@ -16,7 +16,9 @@ MouldingTypes = {1000: ('phase_3.5/maps/molding_wood1.jpg', CTBasicWoodColorOnWh
  1090: ('phase_5.5/maps/tt_t_ara_int_border_winterLights3.jpg', CTWhite, 150),
  1100: ('phase_5.5/maps/tt_t_ara_int_border_valentine_cupid.jpg', CTWhite, 150),
  1110: ('phase_5.5/maps/tt_t_ara_int_border_valentine_heart1.jpg', CTWhite, 150),
- 1120: ('phase_5.5/maps/tt_t_ara_int_border_valentine_heart2.jpg', CTWhite, 150)}
+ 1120: ('phase_5.5/maps/tt_t_ara_int_border_valentine_heart2.jpg', CTWhite, 150),
+ 1130: ('phase_5.5/maps/fairyLights_border.jpg', CTWhite, 190),
+ 1140: ('phase_5.5/maps/whiteTrim_border.jpg', CTWhite, 100)}
 
 class CatalogMouldingItem(CatalogSurfaceItem):
 

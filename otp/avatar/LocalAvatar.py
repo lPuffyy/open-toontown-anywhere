@@ -75,6 +75,7 @@ class LocalAvatar(DistributedAvatar.DistributedAvatar, DistributedSmoothNode.Dis
         self.accept('wakeup', self.wakeUp)
         self.jumpLandAnimFixTask = None
         self.fov = OTPGlobals.DefaultCameraFov
+        self.camLerpInterval = None
         self.accept('avatarMoving', self.clearPageUpDown)
         self.nametag2dNormalContents = Nametag.CSpeech
         self.showNametag2d()
@@ -845,8 +846,16 @@ class LocalAvatar(DistributedAvatar.DistributedAvatar, DistributedSmoothNode.Dis
             self.__floorDetected = 1
             self.popCameraToDest()
 
-    def lerpCameraFov(self, fov, time):
+    def stopCameraFovLerp(self):
+        interval = getattr(self, 'camLerpInterval', None)
+        if interval is not None:
+            interval.pause()
+            self.camLerpInterval = None
         taskMgr.remove('cam-fov-lerp-play')
+        taskMgr.remove('cam-fov-lerp')
+
+    def lerpCameraFov(self, fov, time):
+        self.stopCameraFovLerp()
         oldFov = base.camLens.getHfov()
         if abs(fov - oldFov) > 0.1:
 
@@ -857,6 +866,7 @@ class LocalAvatar(DistributedAvatar.DistributedAvatar, DistributedSmoothNode.Dis
             self.camLerpInterval.start()
 
     def setCameraFov(self, fov):
+        self.stopCameraFovLerp()
         self.fov = fov
         if not (self.isPageDown or self.isPageUp):
             base.camLens.setFov(self.fov)

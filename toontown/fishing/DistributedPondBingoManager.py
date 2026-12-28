@@ -223,8 +223,6 @@ class DistributedPondBingoManager(DistributedObject.DistributedObject, FSM.FSM):
             self.card.fishCaught(catch)
 
     def castingStarted(self):
-        self.lastCatch = None
-        self.markPending = False
         if self.card:
             self.card.castingStarted()
 

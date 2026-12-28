@@ -245,6 +245,7 @@ class DistributedToonAI(DistributedPlayerAI.DistributedPlayerAI, DistributedSmoo
             # Backfill teleport access for Toons who visited before this unlock existed.
             if ToontownGlobals.OutdoorZone in self.getHoodsVisited():
                 self.addTeleportAccess(ToontownGlobals.OutdoorZone)
+            HollyJollyAI.backfillRaceProgress(self, time.time())
             self.holidayIntroAtArrival, _ = HollyJollyAI.activeIntroduction(HollyJollyAI.schedule(), time.time())
             taskMgr.doMethodLater(self.HOLIDAY_INTRO_WATCH_SECONDS, self.__holidayIntroWatch,
                                   self.uniqueName('holiday-intro-watch'))
@@ -731,6 +732,10 @@ class DistributedToonAI(DistributedPlayerAI.DistributedPlayerAI, DistributedSmoo
         """This toon's own player ended a friendship (or the friend did and its phone is passing it on)."""
         if self.air.getAvatarIdFromSender() != self.doId:
             return
+        self.removeFriendFromServer(friendId)
+
+    def removeFriendFromServer(self, friendId):
+        """Drop friendId from this toon's authoritative friends list and persist it."""
         newList = [pair for pair in self.friendsList if pair[0] != friendId]
         if len(newList) != len(self.friendsList):
             self.friendsList = newList

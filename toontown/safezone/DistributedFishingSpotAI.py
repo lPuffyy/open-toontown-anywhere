@@ -89,8 +89,6 @@ class DistributedFishingSpotAI(DistributedObjectAI):
         if av.isFishTankFull() or not av.takeMoney(FishGlobals.getCastCost(rod), False):
             self.casting = False
             return
-        if self.pond.bingoMgr:
-            self.pond.bingoMgr.setCatch(avId, None)
         self.casting = True
         self.d_setMovie(FishGlobals.CastMovie, power=power, h=heading)
 

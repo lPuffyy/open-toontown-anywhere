@@ -438,12 +438,12 @@ class ToonAvatarPanel(AvatarPanelBase.AvatarPanelBase):
         base.localAvatar.chatMgr.noWhisper()
         messenger.send('avatarDetails', [self.avId, self.avName, self.playerId])
 
-    def __handleDisableAvatar(self):
+    def handleDisableAvatar(self):
         if not base.cr.isFriend(self.avId):
             self.cleanup()
-            AvatarPanelBase.currentAvatarPanel = None
         else:
-            self.healthText.hide()
+            if getattr(self, 'healthText', None):
+                self.healthText.hide()
             if self.laffMeter != None:
                 self.laffMeter.stop()
                 self.laffMeter.destroy()

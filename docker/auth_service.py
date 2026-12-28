@@ -126,6 +126,16 @@ def share_log_allowed(ip):
     return True
 def share_label(text,n): return " ".join(urllib.parse.unquote(text or "").split())[:n]
 def share_slug(text,n): return re.sub(r"[^A-Za-z0-9]+","-",text).strip("-")[:n]
+# a copy of the newest SHARE_KEEP logs stays here for the crash dashboard's sender (ops/crash_sender.py in toontown-anywhere), without the address
+SHARE_DIR="/ot/data/logs/shared"; SHARE_KEEP=50
+def keep_shared_log(who,note,text):
+    try:
+        os.makedirs(SHARE_DIR,exist_ok=True)
+        path=os.path.join(SHARE_DIR,"%s-%s.json"%(time.strftime("%Y%m%d-%H%M%S",time.gmtime()),os.urandom(4).hex()))
+        with open(path+".new","w") as f: json.dump({"who":who,"note":note,"text":text},f)
+        os.replace(path+".new",path)          # (the sender never sees half a file)
+        for f in sorted(os.listdir(SHARE_DIR))[:-SHARE_KEEP]: os.remove(os.path.join(SHARE_DIR,f))
+    except Exception as e: print("share log: could not keep a copy:",type(e).__name__,flush=True)
 def share_log(ip,raw,name="",note=""):
     try: url=open(SHARE_HOOK_FILE).read().strip()
     except OSError: url=""
@@ -143,6 +153,7 @@ def share_log(ip,raw,name="",note=""):
     try: urllib.request.urlopen(urllib.request.Request(url,data,{"Content-Type":"multipart/form-data; boundary="+b,"User-Agent":"TTA-log-share"}),timeout=20).close()
     except Exception as e:
         print("share log: post failed:",type(e).__name__,getattr(e,"code",""),flush=True); return 502,"The log could not be sent."
+    keep_shared_log(who,note,text)
     return 200,"ok"
 def mod_secret():
     p=os.path.join(MOD,"secret")

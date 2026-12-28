@@ -462,13 +462,16 @@ class DistributedToon(DistributedPlayer.DistributedPlayer, Toon.Toon, Distribute
 
     def setFriendOnline(self, friendId, online):
         cr = base.cr
+        isFriend = cr.isFriend(friendId)
         if online == 2:
             # a quiet reminder that the friend is online (we changed district): no log on message, only refresh what shows who is online
-            if friendId not in cr.friendsOnline:
+            if isFriend and friendId not in cr.friendsOnline:
                 cr.friendsOnline[friendId] = cr.friendsMap.get(friendId) or cr.identifyFriend(friendId)
                 messenger.send('friendsListChanged')
             return
         if online:
+            if not isFriend:
+                return
             wasOnline = friendId in cr.friendsOnline
             handle = cr.friendsMap.get(friendId) or cr.identifyFriend(friendId)       # (the details may still be on their way)
             cr.friendsOnline[friendId] = handle
@@ -476,7 +479,8 @@ class DistributedToon(DistributedPlayer.DistributedPlayer, Toon.Toon, Distribute
                 messenger.send('friendOnline', [friendId, 0, 0])
         elif friendId in cr.friendsOnline:
             del cr.friendsOnline[friendId]
-            messenger.send('friendOffline', [friendId])
+            if isFriend:
+                messenger.send('friendOffline', [friendId])
 
     def setDefaultShard(self, shard):
         self.defaultShard = shard

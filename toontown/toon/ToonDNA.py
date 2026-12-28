@@ -346,6 +346,9 @@ COG_SUIT_SHIRTS = {}
 for _suit in COG_SUITS:
     COG_SUIT_SHIRTS[_suit] = len(Shirts)
     Shirts.append(COG_SUIT_MAPS + _suit + '-shirt-torso.png')
+RAINBOW_SHIRTS = len(Shirts)
+for _color in ('Pink', 'Lilac'):
+    Shirts.append('phase_4/maps/tt_t_chr_avt_shirt_rainbow%s.png' % _color)
 BoyShirts = [(0, 0),
  (1, 1),
  (2, 2),
@@ -543,6 +546,9 @@ COG_SUIT_SLEEVES = {}
 for _suit in COG_SUITS:
     COG_SUIT_SLEEVES[_suit] = len(Sleeves)
     Sleeves.append(COG_SUIT_MAPS + _suit + '-shirt-sleeves.png')
+RAINBOW_SLEEVES = len(Sleeves)
+for _color in ('Pink', 'Lilac'):
+    Sleeves.append('phase_4/maps/tt_t_chr_avt_shirtSleeve_rainbow%s.png' % _color)
 BoyShorts = ['phase_3/maps/desat_shorts_1.jpg',
  'phase_3/maps/desat_shorts_2.jpg',
  'phase_3/maps/desat_shorts_4.jpg',
@@ -1297,7 +1303,9 @@ ShirtStyles = {'bss1': [0, 0, [(0, 0),
  'jb_1': [112, 99, [(27, 27)]],
  'jb_2': [113, 100, [(27, 27)]],
  'ugcms': [117, 104, [(27, 27)]],
- 'lb_1': [119, 106, [(27, 27)]]}
+ 'lb_1': [119, 106, [(27, 27)]],
+ 'rb_1': [RAINBOW_SHIRTS, RAINBOW_SLEEVES, [(27, 27)]],
+ 'rb_2': [RAINBOW_SHIRTS + 1, RAINBOW_SLEEVES + 1, [(27, 27)]]}
 BottomStyles = {'bbs1': [0, [0,
            1,
            2,
@@ -2170,6 +2178,19 @@ HatModels.append('phase_4/models/props/cosmetics/holiday-toon-accessory-santa.ba
 # Senior VP set: reward for maxing the Sellbot suit. Not sold in the catalog.
 SELLBOT_VP_HAT = len(HatModels)
 HatModels.append('phase_4/models/props/cosmetics/sellbot-vp-foreman-hat.bam')
+# Ribbon hair bows: one model per head shape, placed in the head's own space, and one for the catalog picture, which has no head
+# to hide the tops of the ribbons.
+RIBBON_HAIR_BOWS = len(HatModels)
+RIBBON_HAIR_BOWS_MODEL = 'phase_4/models/accessories/tt_m_chr_avt_acc_hat_ribbonHairBows_%s'
+HatModels.append(RIBBON_HAIR_BOWS_MODEL % 'picture')
+
+
+def getHatModel(hatIdx, head):
+    if hatIdx == RIBBON_HAIR_BOWS and head in toonHeadTypes:
+        return RIBBON_HAIR_BOWS_MODEL % head
+    return HatModels[hatIdx]
+
+
 HatTextures = [None,
  'phase_4/maps/tt_t_chr_avt_acc_hat_ribbonRed.jpg',
  'phase_4/maps/tt_t_chr_avt_acc_hat_ribbonPurple.jpg',
@@ -2190,6 +2211,9 @@ HatTextures = [None,
  'phase_4/maps/tt_t_chr_avt_acc_hat_baseballPurple.jpg',
  'phase_4/maps/tt_t_chr_avt_acc_hat_ribbonCheckerGreen.jpg',
  'phase_4/maps/tt_t_chr_avt_acc_hat_partyToon.jpg']
+RIBBON_HAIR_BOW_TEXTURES = len(HatTextures)
+for _color in ('White', 'Lilac', 'Red'):
+    HatTextures.append('phase_4/maps/tt_t_chr_avt_acc_hat_ribbonHairBows%s.jpg' % _color)
 GlassesModels = [None,
  'phase_4/models/accessories/tt_m_chr_avt_acc_msk_roundGlasses',
  'phase_4/models/accessories/tt_m_chr_avt_acc_msk_miniblinds',
@@ -2250,6 +2274,10 @@ BAG_OF_GIFTS = len(BackpackModels)
 BackpackModels.append('phase_4/models/props/cosmetics/holiday-toon-accessory-sack.bam')
 SELLBOT_VP_PACK = len(BackpackModels)
 BackpackModels.append('phase_4/models/props/cosmetics/sellbot-vp-chest-door-pack.bam')
+CHIBI_ANGEL_WINGS = len(BackpackModels)
+BackpackModels.append('phase_4/models/accessories/tt_m_chr_avt_acc_pac_chibiAngelWings')
+PLUSH_UNICORN = len(BackpackModels)
+BackpackModels.append('phase_4/models/accessories/tt_m_chr_avt_acc_pac_plushUnicorn')
 BackpackTextures = [None,
  'phase_4/maps/tt_t_chr_avt_acc_pac_backpackOrange.jpg',
  'phase_4/maps/tt_t_chr_avt_acc_pac_backpackPurple.jpg',
@@ -2257,6 +2285,8 @@ BackpackTextures = [None,
  'phase_4/maps/tt_t_chr_avt_acc_pac_backpackPolkaDotYellow.jpg',
  'phase_4/maps/tt_t_chr_avt_acc_pac_angelWingsMultiColor.jpg',
  'phase_4/maps/tt_t_chr_avt_acc_pac_butterflyWingsStyle2.jpg']
+PINK_WINGS_TEXTURE = len(BackpackTextures)
+BackpackTextures.append('phase_4/maps/tt_t_chr_avt_acc_pac_chibiAngelWingsPink.jpg')
 ShoesModels = ['feet',
  'shoes',
  'boots_short',
@@ -2314,6 +2344,11 @@ ShoesTextures = ['phase_3/maps/tt_t_chr_avt_acc_sho_athleticGreen.jpg',
 SELLBOT_VP_BOOTS_MODEL = 2
 SELLBOT_VP_BOOTS_TEX = len(ShoesTextures)
 ShoesTextures.append('phase_4/maps/cosmetics/sellbot-vp-tread-boots.png')
+# The bunny slippers are a texture on the game's 'shoes' model.
+BUNNY_SLIPPERS_TEXTURE = len(ShoesTextures)
+ShoesTextures.append('phase_4/maps/tt_t_chr_avt_acc_sho_bunnySlippers.jpg')
+BLACK_CAT_EYE_GLASSES = len(GlassesModels)
+GlassesModels.append('phase_4/models/accessories/tt_m_chr_avt_acc_msk_blackCatEyeGlasses')
 HatStyles = {'none': [0, 0, 0],
  'hbb1': [1, 0, 0],
  'hsf1': [2, 0, 0],
@@ -2392,7 +2427,11 @@ HatStyles = {'none': [0, 0, 0],
  'hhw1': [53, 0, 0],
  'holiday-antlers': [REINDEER_ANTLERS, 0, 0],
  'holiday-santa-cap': [SANTA_CAP, 0, 0],
- 'sellbot-vp-hat': [SELLBOT_VP_HAT, 0, 0]}
+ 'sellbot-vp-hat': [SELLBOT_VP_HAT, 0, 0],
+ 'hhb1': [RIBBON_HAIR_BOWS, 0, 0],
+ 'hhb2': [RIBBON_HAIR_BOWS, RIBBON_HAIR_BOW_TEXTURES, 0],
+ 'hhb3': [RIBBON_HAIR_BOWS, RIBBON_HAIR_BOW_TEXTURES + 1, 0],
+ 'hhb4': [RIBBON_HAIR_BOWS, RIBBON_HAIR_BOW_TEXTURES + 2, 0]}
 GlassesStyles = {'none': [0, 0, 0],
  'grd1': [1, 0, 0],
  'gmb1': [2, 0, 0],
@@ -2418,7 +2457,8 @@ GlassesStyles = {'none': [0, 0, 0],
  'gdk1': [8, 0, 0],
  'gag1': [21, 0, 0],
  'ghw1': [20, 0, 0],
- 'ghw2': [20, 4, 0]}
+ 'ghw2': [20, 4, 0],
+ 'gbc1': [BLACK_CAT_EYE_GLASSES, 0, 0]}
 BackpackStyles = {'none': [0, 0, 0],
  'bpb1': [1, 0, 0],
  'bpb2': [1, 1, 0],
@@ -2453,7 +2493,10 @@ BackpackStyles = {'none': [0, 0, 0],
  'holiday-globe': [WINTER_GLOBE, 0, 0],
  'holiday-surprise': [CHRISTMAS_SURPRISE, 0, 0],
  'holiday-gift-sack': [BAG_OF_GIFTS, 0, 0],
- 'sellbot-vp-pack': [SELLBOT_VP_PACK, 0, 0]}
+ 'sellbot-vp-pack': [SELLBOT_VP_PACK, 0, 0],
+ 'bcw1': [CHIBI_ANGEL_WINGS, 0, 0],
+ 'bcw2': [CHIBI_ANGEL_WINGS, PINK_WINGS_TEXTURE, 0],
+ 'bun1': [PLUSH_UNICORN, 0, 0]}
 
 
 def isUnofferedHolidayAccessory(which, model, texture=None):
@@ -2525,7 +2568,8 @@ ShoesStyles = {'none': [0, 0, 0],
  'sfb5': [3, 26, 0],
  'sfb6': [3, 27, 0],
  'smj4': [2, 29, 0],
- 'sellbot-vp-boots': [SELLBOT_VP_BOOTS_MODEL, SELLBOT_VP_BOOTS_TEX, 0]}
+ 'sellbot-vp-boots': [SELLBOT_VP_BOOTS_MODEL, SELLBOT_VP_BOOTS_TEX, 0],
+ 'sbs1': [1, BUNNY_SLIPPERS_TEXTURE, 0]}
 
 def isValidHat(itemIdx, textureIdx, colorIdx):
     for style in list(HatStyles.values()):

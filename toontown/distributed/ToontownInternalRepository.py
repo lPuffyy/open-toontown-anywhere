@@ -10,6 +10,7 @@ class ToontownInternalRepository(OTPInternalRepository):
         OTPInternalRepository.__init__(self, baseChannel, serverId, dcFileNames, dcSuffix, connectMethod, threadedNet)
         # the party UberDOG's messages to the party manager of every district
         self.netMessenger.register(1, 'partyUdToAllAi')
+        self.netMessenger.register(2, 'toonPresenceRemoveFriend')
 
     def createDgUpdateToDoId(self, dcName, fieldName, doId, args, channelId=None):
         """The datagram that updates a field of the object with this doId (a global object, or a district's manager), or None."""

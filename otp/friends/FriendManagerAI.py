@@ -30,8 +30,11 @@ TRUE_FRIEND = 1
 # The districts tell each other about a code being typed in through the net messenger (a code number each, and a name)
 NET_ADD = (77, 'tta-true-friend-add')            # [token, ownerId, redeemerId]: the owner's district makes them True Friends
 NET_RESULT = (78, 'tta-true-friend-result')      # [token, result, ownerId]: and answers the district the code was typed in
+NET_SYNC = (79, 'tta-true-friend-sync')          # [targetAvId, friendId]: sync an upgraded True Friend to any active district
 SECRET_DELAY = 1.0              # seconds a typed code waits before it is looked at: slows down guessing (the original game did the same)
 NET_WAIT = 3.0                  # seconds to wait for the owner's district to answer before treating the owner as offline
+NET_RETRY_WAIT = 1.5            # seconds before retrying NET_ADD when DBSS reports the owner is still activated
+MAX_NET_RETRIES = 2
 
 
 class FriendManagerAI(DistributedObjectAI):
@@ -45,12 +48,14 @@ class FriendManagerAI(DistributedObjectAI):
         self.invites = {}               # context -> {'inviter': avId, 'invitee': avId}
         self.codes = None
         self.waiting = {}               # token -> the code that was typed in here and is waiting for the owner's district
+        self.netRetries = {}            # token -> how many NET_ADD retries have been attempted
         self.nextToken = 1
         self.__startCodes()
 
     def delete(self):
         self.invites = {}
         taskMgr.removeTasksMatching('trueFriendTry-*')
+        taskMgr.removeTasksMatching('trueFriendRetry-*')
         for token, (_, _, secret) in list(self.waiting.items()):
             taskMgr.remove(self.__waitTask(token))
             if self.codes is not None:
@@ -59,9 +64,10 @@ class FriendManagerAI(DistributedObjectAI):
                 except Exception:
                     pass
         self.waiting = {}
+        self.netRetries = {}
         messenger = getattr(self.air, 'netMessenger', None)
         if messenger is not None:
-            for _, name in (NET_ADD, NET_RESULT):
+            for _, name in (NET_ADD, NET_RESULT, NET_SYNC):
                 try:
                     messenger.ignore(name)
                 except Exception:
@@ -95,12 +101,21 @@ class FriendManagerAI(DistributedObjectAI):
 
     def __makeFriends(self, a, b):
         # Both authoritative lists change in the same district callback, before
-        # sending any updates. Keep the flags on any existing one-sided entry.
-        for toon, other in ((a, b), (b, a)):
-            if not self.__isFriend(toon, other.getDoId()):
-                toon.extendFriendsList(other.getDoId(), 0)
+        # sending any updates. Clear any stale one-sided entry so normal friending
+        # cannot leave one toon with a True Friend flag and the other without.
+        aHasB = self.__isFriend(a, b.getDoId())
+        bHasA = self.__isFriend(b, a.getDoId())
+        if aHasB != bHasA:
+            a.extendFriendsList(b.getDoId(), 0)
+            b.extendFriendsList(a.getDoId(), 0)
+        else:
+            for toon, other in ((a, b), (b, a)):
+                if not self.__isFriend(toon, other.getDoId()):
+                    toon.extendFriendsList(other.getDoId(), 0)
         for toon, other in ((a, b), (b, a)):
             toon.d_setFriendsList(toon.getFriendsList())
+            if hasattr(toon, 'notifyFriendsOnline'):
+                toon.notifyFriendsOnline(1)
             if hasattr(toon, 'sendFriendDetails'):
                 toon.sendFriendDetails([other.getDoId()])
         try:
@@ -209,13 +224,14 @@ class FriendManagerAI(DistributedObjectAI):
         if messenger is None:
             self.notify.warning('no net messenger: True Friend codes only work between toons in this district')
             return
-        for number, name in (NET_ADD, NET_RESULT):
+        for number, name in (NET_ADD, NET_RESULT, NET_SYNC):
             try:
                 messenger.register(number, name)
             except Exception:
                 pass                    # the district's other managers (or a restart of this one) registered it already
         messenger.accept(NET_ADD[1], self, self.__netAdd)
         messenger.accept(NET_RESULT[1], self, self.__netResult)
+        messenger.accept(NET_SYNC[1], self, self.__netSync)
 
     def __waitTask(self, token):
         return 'trueFriendWait-%s' % (token,)
@@ -281,15 +297,53 @@ class FriendManagerAI(DistributedObjectAI):
             self.__addToOfflineOwner(avId, ownerId, secret, 1)
             return
         # The owner may be in another district: ask them all. If nobody answers, the owner is not playing.
+        self.__sendNetAdd(avId, ownerId, secret, netRetries=0)
+
+    def __sendNetAdd(self, avId, ownerId, secret, netRetries=0):
         token = '%s-%s' % (self.air.ourChannel, self.nextToken)
         self.nextToken += 1
         self.waiting[token] = (avId, ownerId, secret)
+        self.netRetries[token] = netRetries
         taskMgr.doMethodLater(NET_WAIT, self.__netTimeout, self.__waitTask(token), extraArgs=[token])
         try:
             self.air.netMessenger.send(NET_ADD[1], [token, ownerId, avId])
         except Exception:
             self.notify.warning('could not ask the other districts about a True Friend code: %s' % traceback.format_exc())
             self.__netTimeout(token)
+
+    def __retryNetAdd(self, avId, ownerId, secret, netRetries, task=None):
+        if self.__toon(avId) is None:
+            self.codes.release(secret)
+            return Task.done
+        if self.__toon(ownerId) is not None:
+            self.__completeSameDistrict(avId, ownerId, secret)
+            return Task.done
+        if getattr(self.air, 'netMessenger', None) is None:
+            self.codes.release(secret)
+            self.__answer(avId, SECRET_UNKNOWN, 0)
+            return Task.done
+        self.__sendNetAdd(avId, ownerId, secret, netRetries=netRetries)
+        return Task.done
+
+    def __sendNetSync(self, targetAvId, friendId):
+        messenger = getattr(self.air, 'netMessenger', None)
+        if messenger is None:
+            return
+        try:
+            messenger.send(NET_SYNC[1], [targetAvId, friendId])
+        except Exception:
+            self.notify.warning('could not broadcast True Friend sync for %s/%s: %s' % (targetAvId, friendId, traceback.format_exc()))
+
+    def __netSync(self, targetAvId, friendId):
+        target = self.__toon(targetAvId)
+        if target is None or not hasattr(target, 'getFriendsList'):
+            return
+        for pair in target.getFriendsList():
+            if pair[0] == friendId and (pair[1] & OTPGlobals.FriendChat):
+                return
+        if not self.__isFriend(target, friendId) and len(target.getFriendsList()) >= OTPGlobals.MaxFriends:
+            return
+        self.__makeTrueFriend(target, friendId)
 
     def __completeSameDistrict(self, avId, ownerId, secret):
         redeemer = self.__toon(avId)
@@ -364,6 +418,7 @@ class FriendManagerAI(DistributedObjectAI):
 
     def __netResult(self, token, result, ownerId):
         waiting = self.waiting.pop(token, None)
+        self.netRetries.pop(token, None)
         if waiting is None:
             return                                           # typed in another district
         taskMgr.remove(self.__waitTask(token))
@@ -386,6 +441,7 @@ class FriendManagerAI(DistributedObjectAI):
 
     def __netTimeout(self, token, task=None):
         waiting = self.waiting.pop(token, None)
+        netRetries = self.netRetries.pop(token, 0)
         if waiting is None:
             return Task.done
         avId, ownerId, secret = waiting
@@ -395,11 +451,22 @@ class FriendManagerAI(DistributedObjectAI):
         if self.__toon(ownerId) is not None:
             self.__completeSameDistrict(avId, ownerId, secret)
             return Task.done
-        self.__addToOfflineOwner(avId, ownerId, secret, 1)
+        self.__addToOfflineOwner(avId, ownerId, secret, 1, netRetries=netRetries)
         return Task.done
 
     def __addFriendInDb(self, avId, friendId, attempt):
         """Best-effort DB friends-list update if the redeemer disconnected mid-flight after the owner accepted."""
+        if attempt == 1 and hasattr(self.air, 'getActivated'):
+            def onActivated(activated):
+                if activated:
+                    self.__sendNetSync(avId, friendId)
+                    return
+                self.__updateRedeemerDb(avId, friendId, attempt)
+            self.air.getActivated(avId, onActivated)
+            return
+        self.__updateRedeemerDb(avId, friendId, attempt)
+
+    def __updateRedeemerDb(self, avId, friendId, attempt):
         dclass = self.air.dclassesByName['DistributedToonAI']
 
         def got(dc, fields):
@@ -413,8 +480,10 @@ class FriendManagerAI(DistributedObjectAI):
                 new = [(entry[0], TRUE_FRIEND if entry[0] == friendId else entry[1]) for entry in current] if present else current + [(friendId, TRUE_FRIEND)]
 
                 def saved(result):
-                    if result is not None and attempt < 3:
-                        self.__addFriendInDb(avId, friendId, attempt + 1)
+                    if result is None:
+                        self.__sendNetSync(avId, friendId)
+                    elif attempt < 3:
+                        self.__updateRedeemerDb(avId, friendId, attempt + 1)
 
                 self.air.dbInterface.updateObject(self.air.dbId, avId, dclass, {'setFriendsList': (new,)},
                                                   {'setFriendsList': (current,)}, saved)
@@ -423,9 +492,35 @@ class FriendManagerAI(DistributedObjectAI):
 
         self.air.dbInterface.queryObject(self.air.dbId, avId, got, dclass=dclass, fieldNames=('setFriendsList',))
 
-    def __addToOfflineOwner(self, avId, ownerId, secret, attempt):
+    def __addToOfflineOwner(self, avId, ownerId, secret, attempt, netRetries=0):
         """Nobody has the owner loaded: change the owner's saved friends list directly. It is saved only if nothing changed it
         in the meantime (the owner arriving, say); otherwise try again with what is saved now."""
+        if self.__toon(avId) is None:
+            self.codes.release(secret)
+            return
+        if self.__toon(ownerId) is not None:
+            self.__completeSameDistrict(avId, ownerId, secret)
+            return
+        if attempt == 1 and hasattr(self.air, 'getActivated'):
+            def onActivated(activated):
+                if activated:
+                    if netRetries < MAX_NET_RETRIES:
+                        taskMgr.doMethodLater(
+                            NET_RETRY_WAIT,
+                            self.__retryNetAdd,
+                            'trueFriendRetry-%s-%s' % (avId, ownerId),
+                            extraArgs=[avId, ownerId, secret, netRetries + 1],
+                        )
+                    else:
+                        self.codes.release(secret)
+                        self.__answer(avId, SECRET_UNKNOWN, 0)
+                    return
+                self.__updateOfflineOwnerDb(avId, ownerId, secret, attempt)
+            self.air.getActivated(ownerId, onActivated)
+            return
+        self.__updateOfflineOwnerDb(avId, ownerId, secret, attempt)
+
+    def __updateOfflineOwnerDb(self, avId, ownerId, secret, attempt):
         if self.__toon(avId) is None:
             self.codes.release(secret)
             return
@@ -453,6 +548,7 @@ class FriendManagerAI(DistributedObjectAI):
                     try:
                         if result is None:
                             self.codes.commit(secret)
+                            self.__sendNetSync(ownerId, avId)
                             redeemer = self.__toon(avId)
                             if redeemer is not None:
                                 wasFriend = self.__isFriend(redeemer, ownerId)
@@ -463,7 +559,7 @@ class FriendManagerAI(DistributedObjectAI):
                             else:
                                 self.__addFriendInDb(avId, ownerId, 1)
                         elif attempt < 3:
-                            self.__addToOfflineOwner(avId, ownerId, secret, attempt + 1)
+                            self.__updateOfflineOwnerDb(avId, ownerId, secret, attempt + 1)
                         else:
                             self.codes.release(secret)
                             self.__answer(avId, SECRET_UNKNOWN, 0)

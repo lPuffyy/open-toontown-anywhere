@@ -22,6 +22,7 @@ class ToonPresenceUD(DistributedObjectGlobalUD, ToonGroupsUDMixin):
         self.online = {}                    # avId -> set of that toon's friends' avIds (kept a moment after it leaves, see LEFT_GRACE)
         self.district = {}                  # avId -> name of the district the toon is in: the toons playing right now
         self.trueFriends = {}               # avId -> the toon's True Friends (friends with the friend code set): who may read its open chat as typed
+        self.pendingRemovals = {}           # toAvId -> set of fromAvIds removed while toAvId was in disconnect grace period
         self.typedWhispersEnabled = simbase.config.GetBool('want-typed-private-whispers', False)
         self.detailsAsked = {}              # avId of a client -> when it last asked for a toon's details
         taskMgr.doMethodLater(self.STATUS_EVERY, self.__writeStatus, 'toonPresenceStatus')
@@ -49,32 +50,39 @@ class ToonPresenceUD(DistributedObjectGlobalUD, ToonGroupsUDMixin):
     LEFT_GRACE = 30.0
 
     def avatarOnline(self, avId, friends, districtName, trueFriends=()):
-        self.trueFriends[avId] = set(trueFriends)
-        if self.online.get(avId) != set(friends) or self.district.get(avId) != districtName:
+        pending = self.pendingRemovals.pop(avId, None)
+        friendsSet = set(friends) - (pending or set())
+        self.trueFriends[avId] = set(trueFriends) - (pending or set())
+        if self.online.get(avId) != friendsSet or self.district.get(avId) != districtName:
             self.notify.info('toon %s is playing in %s' % (avId, districtName))
         arrived = self.district.get(avId) != districtName
         # returning: this toon is already known (it just changed district, and the new district may report it before the old one reports it gone)
         returning = avId in self.online or taskMgr.hasTaskNamed(self.__leftTask(avId))
         taskMgr.remove(self.__leftTask(avId))
         known = self.online.get(avId, set())
-        self.online[avId] = set(friends)
+        self.online[avId] = friendsSet
         self.district[avId] = districtName
-        for friendId in friends:
+        for friendId in friendsSet:
             if friendId in self.district:
-                if returning and friendId in known:
-                    # Either client may have missed an update while reconnecting. Resync both, including on the
-                    # district's periodic refresh, without repeating the log on message (2 means quiet).
-                    self.sendUpdateToAvatarId(friendId, 'friendOnline', [avId, 2])
-                    self.sendUpdateToAvatarId(avId, 'friendOnline', [friendId, 2])
-                else:
-                    self.sendUpdateToAvatarId(friendId, 'friendOnline', [avId, 1])
-                    self.sendUpdateToAvatarId(avId, 'friendOnline', [friendId, 1])
+                if avId in self.online.get(friendId, ()):
+                    if returning and friendId in known:
+                        # Either client may have missed an update while reconnecting. Resync both, including on the
+                        # district's periodic refresh, without repeating the log on message (2 means quiet).
+                        self.sendUpdateToAvatarId(friendId, 'friendOnline', [avId, 2])
+                        self.sendUpdateToAvatarId(avId, 'friendOnline', [friendId, 2])
+                    else:
+                        self.sendUpdateToAvatarId(friendId, 'friendOnline', [avId, 1])
+                        self.sendUpdateToAvatarId(avId, 'friendOnline', [friendId, 1])
             elif friendId not in self.online:
                 # A friend's departure may have happened while this client was disconnected. Keep the district-change
                 # grace period for friends still in self.online, but clear friends already known to have left.
                 self.sendUpdateToAvatarId(avId, 'friendOnline', [friendId, 0])
         if arrived:
             messenger.send('toonPresenceOnline', [avId])          # (the party UberDOG sends the toon its invites and parties)
+        if pending:
+            for fromAvId in pending:
+                self.__sendRemoveFriendToAI(avId, fromAvId)
+                self.sendUpdateToAvatarId(avId, 'friendRemoved', [fromAvId])
 
     def avatarOffline(self, avId, districtName):
         if avId not in self.online or self.district.get(avId) != districtName:
@@ -95,8 +103,12 @@ class ToonPresenceUD(DistributedObjectGlobalUD, ToonGroupsUDMixin):
         messenger.send('toonPresenceOffline', [avId])
         friends = self.online.pop(avId, set())
         self.trueFriends.pop(avId, None)
+        pending = self.pendingRemovals.pop(avId, None)
+        if pending:
+            for fromAvId in pending:
+                self.__removeFriendFromOfflineDb(avId, fromAvId, attempt=1)
         for friendId in friends:
-            if friendId in self.district:
+            if friendId in self.district and avId in self.online.get(friendId, ()):
                 self.sendUpdateToAvatarId(friendId, 'friendOnline', [avId, 0])
 
     def districtSweep(self, districtName, avIds):
@@ -109,6 +121,11 @@ class ToonPresenceUD(DistributedObjectGlobalUD, ToonGroupsUDMixin):
         alreadyA = avIdB in self.online.get(avIdA, ())
         alreadyB = avIdA in self.online.get(avIdB, ())
         for me, other in ((avIdA, avIdB), (avIdB, avIdA)):
+            pending = self.pendingRemovals.get(me)
+            if pending is not None:
+                pending.discard(other)
+                if not pending:
+                    self.pendingRemovals.pop(me, None)
             if me in self.online:
                 self.online[me].add(other)
         if avIdA in self.district and avIdB in self.district:
@@ -130,16 +147,84 @@ class ToonPresenceUD(DistributedObjectGlobalUD, ToonGroupsUDMixin):
         return [friendId for friendId in self.trueFriends.get(avId, ())
                 if self.district.get(friendId) == here and avId in self.trueFriends.get(friendId, ())]
 
-    # ---- ending a friendship: the other toon's phone is told, and asks its own district to forget the friend
+    def __sendRemoveFriendToAI(self, toAvId, fromAvId):
+        nm = getattr(self.air, 'netMessenger', None)
+        if nm is not None:
+            try:
+                nm.send('toonPresenceRemoveFriend', [toAvId, fromAvId])
+            except Exception:
+                self.notify.warning('could not notify district to remove friend %s from %s: %s' % (fromAvId, toAvId, traceback.format_exc()))
+
+    # ---- ending a friendship: the other toon's district and phone are told so the removal sticks even if disconnected
     def relayRemoveFriend(self, toAvId):
         fromAvId = self.air.getAvatarIdFromSender()
+        if not fromAvId or not toAvId or fromAvId == toAvId:
+            return
+        wasFriend = toAvId in self.online.get(fromAvId, ())
+        if not wasFriend:
+            return
         self.trueFriends.get(fromAvId, set()).discard(toAvId)
         self.trueFriends.get(toAvId, set()).discard(fromAvId)
         if fromAvId in self.online:
             self.online[fromAvId].discard(toAvId)
-        if toAvId in self.online:
-            self.online[toAvId].discard(fromAvId)
+        if toAvId in self.district:
+            if toAvId in self.online:
+                self.online[toAvId].discard(fromAvId)
+            self.pendingRemovals.setdefault(toAvId, set()).add(fromAvId)
+            self.__sendRemoveFriendToAI(toAvId, fromAvId)
             self.sendUpdateToAvatarId(toAvId, 'friendRemoved', [fromAvId])
+        elif toAvId in self.online:
+            self.online[toAvId].discard(fromAvId)
+            self.pendingRemovals.setdefault(toAvId, set()).add(fromAvId)
+            self.__sendRemoveFriendToAI(toAvId, fromAvId)
+            self.sendUpdateToAvatarId(toAvId, 'friendRemoved', [fromAvId])
+        else:
+            self.__removeFriendFromOfflineDb(toAvId, fromAvId, attempt=1)
+
+    def __removeFriendFromOfflineDb(self, toAvId, fromAvId, attempt=1):
+        if attempt == 1 and hasattr(self.air, 'getActivated'):
+            def onActivated(activated):
+                if activated:
+                    self.pendingRemovals.setdefault(toAvId, set()).add(fromAvId)
+                    self.__sendRemoveFriendToAI(toAvId, fromAvId)
+                    return
+                self.__updateOfflineRemoveDb(toAvId, fromAvId, attempt)
+            self.air.getActivated(toAvId, onActivated)
+            return
+        self.__updateOfflineRemoveDb(toAvId, fromAvId, attempt)
+
+    def __updateOfflineRemoveDb(self, toAvId, fromAvId, attempt=1):
+        try:
+            dclass = self.air.dclassesByName['DistributedToonUD']
+            if dclass is None:
+                self.notify.warning('could not remove friend %s from offline toon %s: DistributedToonUD missing' % (fromAvId, toAvId))
+                return
+        except Exception:
+            self.notify.warning('could not look up DistributedToonUD for %s: %s' % (toAvId, traceback.format_exc()))
+            return
+
+        def got(dc, fields):
+            try:
+                if dc is None or not fields or 'setFriendsList' not in fields:
+                    return
+                current = [(entry[0], entry[1]) for entry in fields['setFriendsList'][0]]
+                new = [entry for entry in current if entry[0] != fromAvId]
+                if len(new) == len(current):
+                    return
+
+                def saved(result):
+                    if result is not None and attempt < 3:
+                        self.__updateOfflineRemoveDb(toAvId, fromAvId, attempt + 1)
+
+                self.air.dbInterface.updateObject(self.air.dbId, toAvId, dclass, {'setFriendsList': (new,)},
+                                                  {'setFriendsList': (current,)}, saved)
+            except Exception:
+                self.notify.warning('could not remove friend %s from offline toon %s: %s' % (fromAvId, toAvId, traceback.format_exc()))
+
+        try:
+            self.air.dbInterface.queryObject(self.air.dbId, toAvId, got, dclass=dclass, fieldNames=('setFriendsList',))
+        except Exception:
+            self.notify.warning('could not query offline toon %s to remove friend %s: %s' % (toAvId, fromAvId, traceback.format_exc()))
 
     # ---- whispers to a friend who is not in the sender's view: a client cannot send to an object it cannot see (Astron ejects it),
     # so the whisper goes through here. kind: 0 typed text, 1 Speed Chat, 2 custom Speed Chat, 3 emote

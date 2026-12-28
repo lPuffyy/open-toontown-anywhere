@@ -18,8 +18,9 @@ class PiejectileManager(DirectObject):
     def addPiejectile(self, sourceId, targetId = 0, type = 0):
         name = 'PiejectileManager Pie %s' % PiejectileManager.pieCounter
         pie = Piejectile.Piejectile(sourceId, targetId, type, name)
-        self.piejectileList.append(pie)
         PiejectileManager.pieCounter += 1
+        if not pie.deleting and not pie.isEmpty():
+            self.piejectileList.append(pie)
 
     def __removePiejectile(self, piejectile):
         if piejectile in self.piejectileList:

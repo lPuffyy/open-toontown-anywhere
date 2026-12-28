@@ -34,6 +34,13 @@ class Piejectile(DirectObject, FlyingGag):
         self.targetId = targetId
         self.ownerAv = None
         self.ownerKart = None
+        self.targetKart = None
+        self.windResistanceNP = None
+        self.taskName = None
+        self.splatTaskName = None
+        self.physicsMgr = None
+        self.cRayNodePath = None
+        self.sC = None
         self.hasTarget = 0
         self.deleting = 0
         self.d2t = 0
@@ -46,13 +53,14 @@ class Piejectile(DirectObject, FlyingGag):
         self.rotR = randFloat(-90, 90)
         print('generating Pie %s' % self.name)
         self.ownerKart = base.cr.doId2do.get(base.race.kartMap.get(sourceId, None), None)
+        if self.ownerKart is None or self.ownerKart.isEmpty():
+            self.delete()
+            return
         if targetId != 0:
             self.targetKart = base.cr.doId2do.get(base.race.kartMap.get(targetId, None), None)
-            self.hasTarget = 1
-        if self.ownerId == localAvatar.doId:
-            startPos = self.ownerKart.getPos(render)
-        else:
-            startPos = self.ownerKart.getPos(render)
+            if self.targetKart is not None and not self.targetKart.isEmpty():
+                self.hasTarget = 1
+        startPos = self.ownerKart.getPos(render)
         self.setPos(startPos[0], startPos[1], startPos[2])
         self.__setupCollisions()
         self.setupPhysics()
@@ -72,12 +80,21 @@ class Piejectile(DirectObject, FlyingGag):
             return
         self.deleting = 1
         print('removing piejectile')
-        taskMgr.remove(self.taskName)
-        taskMgr.remove(self.splatTaskName)
+        if self.taskName:
+            taskMgr.remove(self.taskName)
+        if self.splatTaskName:
+            taskMgr.remove(self.splatTaskName)
         self.__undoCollisions()
-        self.physicsMgr.clearLinearForces()
-        if not self.isEmpty():
-            self.physicsMgr.removePhysicalNode(self.node())
+        if self.windResistanceNP is not None and not self.windResistanceNP.isEmpty():
+            self.windResistanceNP.removeNode()
+        self.windResistanceNP = None
+        if self.physicsMgr is not None:
+            self.physicsMgr.clearLinearForces()
+            if not self.isEmpty():
+                self.physicsMgr.removePhysicalNode(self.node())
+        pm = getattr(self.race, 'piejectileManager', None) if self.race is not None else None
+        if pm is not None and self in pm.piejectileList:
+            pm.piejectileList.remove(self)
         FlyingGag.delete(self)
         self.ignoreAll()
 
@@ -111,6 +128,7 @@ class Piejectile(DirectObject, FlyingGag):
         fn = ForceNode('windResistance')
         fnp = NodePath(fn)
         fnp.reparentTo(render)
+        self.windResistanceNP = fnp
         windResistance = LinearFrictionForce(0.2)
         fn.addForce(windResistance)
         self.physicsMgr.addLinearForce(windResistance)
@@ -124,7 +142,6 @@ class Piejectile(DirectObject, FlyingGag):
         self.engine = engine
         self.physicsMgr.attachPhysicalNode(self.node())
         self.physicsObj = self.actorNode.getPhysicsObject()
-        ownerAv = base.cr.doId2do[self.ownerId]
         ownerVel = self.ownerKart.getVelocity()
         ownerSpeed = ownerVel.length()
         rotMat = Mat3.rotateMatNormaxis(self.ownerKart.getH(), Vec3.up())
@@ -145,24 +162,37 @@ class Piejectile(DirectObject, FlyingGag):
             return 0
 
     def splatTarget(self):
-        if self.targetId == base.localAvatar.getDoId() and base.race.localKart:
-            base.race.localKart.splatPie()
-        self.race.effectManager.addSplatEffect(spawner=self.targetKart, parent=self.targetKart)
-        taskMgr.remove(self.splatTaskName)
-        self.remove()
+        try:
+            if self.targetId == base.localAvatar.getDoId() and base.race and base.race.localKart:
+                base.race.localKart.splatPie()
+            if (self.race is not None and getattr(self.race, 'effectManager', None) is not None
+                    and self.targetKart is not None and not self.targetKart.isEmpty()):
+                self.race.effectManager.addSplatEffect(spawner=self.targetKart, parent=self.targetKart)
+        finally:
+            if self.splatTaskName:
+                taskMgr.remove(self.splatTaskName)
+            self.remove()
 
     def splat(self, optional = None):
-        self.race.effectManager.addSplatEffect(spawner=self)
-        taskMgr.remove(self.splatTaskName)
-        self.remove()
+        try:
+            if (self.race is not None and getattr(self.race, 'effectManager', None) is not None
+                    and not self.isEmpty()):
+                self.race.effectManager.addSplatEffect(spawner=self)
+        finally:
+            if self.splatTaskName:
+                taskMgr.remove(self.splatTaskName)
+            self.remove()
 
     def __updatePhysics(self, task):
-        if self.deleting:
+        if self.deleting or self.isEmpty():
+            self.remove()
             return Task.done
         self.timeRatio = (globalClock.getFrameTime() - self.startTime) / self.maxTime
         self.windResistance.setCoef(0.2 + 0.8 * self.timeRatio)
-        if base.cr.doId2do.get(self.targetId) == None:
+        if self.hasTarget and (base.cr.doId2do.get(self.targetId) is None
+                               or self.targetKart is None or self.targetKart.isEmpty()):
             self.hasTarget = 0
+            self.targetKart = None
         self.lastD2t = self.d2t
         self.d2t = self.checkTargetDistance()
         if self.hasTarget:

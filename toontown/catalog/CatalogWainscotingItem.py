@@ -7,7 +7,8 @@ WainscotingTypes = {1000: ('phase_3.5/maps/wall_paper_b3.jpg', CTFlatColorDark, 
  1010: ('phase_5.5/maps/wall_paper_b4_greyscale.jpg', CTBasicWoodColorOnWhite, 200),
  1020: ('phase_5.5/maps/wainscotings_neutral.jpg', CTBasicWoodColorOnWhite, 200),
  1030: ('phase_3.5/maps/wall_paper_b3.jpg', CTValentinesColors, 200),
- 1040: ('phase_3.5/maps/wall_paper_b3.jpg', CTUnderwaterColors, 200)}
+ 1040: ('phase_3.5/maps/wall_paper_b3.jpg', CTUnderwaterColors, 200),
+ 1050: ('phase_5.5/maps/whitePanelling.jpg', CTWhite, 200)}
 
 class CatalogWainscotingItem(CatalogSurfaceItem):
 

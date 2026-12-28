@@ -966,6 +966,7 @@ class Toon(Avatar.Avatar, ToonHead):
 
             shirtTex = loader.loadTexture(texName, okMissing=True)
             if shirtTex is None:
+                self.notify.warning('Failed to load clothing texture %s; falling back to default' % texName)
                 self.sendLogSuspiciousEvent('failed to load texture %s' % texName)
                 shirtTex = loader.loadTexture(ToonDNA.Shirts[0])
             shirtTex.setMinfilter(Texture.FTLinearMipmapLinear)
@@ -982,6 +983,7 @@ class Toon(Avatar.Avatar, ToonHead):
 
             sleeveTex = loader.loadTexture(texName, okMissing=True)
             if sleeveTex is None:
+                self.notify.warning('Failed to load clothing texture %s; falling back to default' % texName)
                 self.sendLogSuspiciousEvent('failed to load texture %s' % texName)
                 sleeveTex = loader.loadTexture(ToonDNA.Sleeves[0])
             sleeveTex.setMinfilter(Texture.FTLinearMipmapLinear)
@@ -1005,6 +1007,7 @@ class Toon(Avatar.Avatar, ToonHead):
 
             bottomTex = loader.loadTexture(texName, okMissing=True)
             if bottomTex is None:
+                self.notify.warning('Failed to load clothing texture %s; falling back to default' % texName)
                 self.sendLogSuspiciousEvent('failed to load texture %s' % texName)
                 if self.style.getGender() == 'm':
                     bottomTex = loader.loadTexture(ToonDNA.BoyShorts[0])
@@ -1094,7 +1097,7 @@ class Toon(Avatar.Avatar, ToonHead):
             self.hatNodes = []
         self.showEars()
         if hat[0] != 0 and self.style:
-            hatGeom = loader.loadModel(ToonDNA.HatModels[hat[0]], okMissing=True)
+            hatGeom = loader.loadModel(ToonDNA.getHatModel(hat[0], self.style.head), okMissing=True)
             if hatGeom:
                 self.applyHatEarVisibility()
                 if hat[1] != 0:
@@ -1215,6 +1218,13 @@ class Toon(Avatar.Avatar, ToonHead):
                     transOffset = HolidayCosmetics.globeTransform(self.style.torso[0])
                 elif backpack[0] == ToonDNA.BAG_OF_GIFTS:
                     transOffset = HolidayCosmetics.giftSackTransform(self.style.torso[0], transOffset)
+                if backpack[0] == ToonDNA.PLUSH_UNICORN:
+                    # the model has a pair of straps for each torso size
+                    for straps in geom.findAllMatches('**/straps_*'):
+                        if straps.getName() == 'straps_' + self.style.torso[:1]:
+                            straps.show()
+                        else:
+                            straps.hide()
                 geom.setPos(transOffset[0][0], transOffset[0][1], transOffset[0][2])
                 geom.setHpr(transOffset[1][0], transOffset[1][1], transOffset[1][2])
                 geom.setScale(transOffset[2][0], transOffset[2][1], transOffset[2][2])

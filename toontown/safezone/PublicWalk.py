@@ -36,7 +36,7 @@ class PublicWalk(Walk.Walk):
         base.localAvatar.beginAllowPies()
 
     def exit(self):
-        self.stopSprint()
+        self.stopSprint(immediate=True)
         Walk.Walk.exit(self)
         base.localAvatar.book.hideButton()
         self.ignore(StickerBookHotkey)
@@ -69,9 +69,21 @@ class PublicWalk(Walk.Walk):
         self.isSprinting = True
         base.localAvatar.lerpCameraFov(self.previousFOV + 20, 0.5)
 
-    def stopSprint(self):
+    def stopSprint(self, immediate=False):
         if not hasattr(base, 'localAvatar') or not base.localAvatar:
             self.isSprinting = False
+            return
+        wasSprinting = self.isSprinting
+        camLerp = getattr(base.localAvatar, 'camLerpInterval', None)
+        lerpPlaying = bool(camLerp and camLerp.isPlaying())
+        if immediate:
+            self.isSprinting = False
+            if wasSprinting and base.localAvatar.getHp() > 0:
+                base.localAvatar.setWalkSpeedNormal()
+            if hasattr(base.localAvatar, 'stopCameraFovLerp'):
+                base.localAvatar.stopCameraFovLerp()
+            if (wasSprinting or lerpPlaying) and self.previousFOV is not None:
+                base.localAvatar.setCameraFov(self.previousFOV)
             return
         if not self.isSprinting:
             return

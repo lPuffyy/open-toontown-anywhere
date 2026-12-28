@@ -234,10 +234,12 @@ class RaceGUI:
             self.showGag(currGagIndex)
 
     def enableSpeedometer(self):
-        self.race.localKart.showSpeedometer()
+        if self.race and getattr(self.race, 'localKart', None):
+            self.race.localKart.showSpeedometer()
 
     def disableSpeedometer(self):
-        self.race.localKart.hideSpeedometer()
+        if self.race and getattr(self.race, 'localKart', None):
+            self.race.localKart.hideSpeedometer()
 
     def disableRaceMode(self):
         self.disableSpeedometer()

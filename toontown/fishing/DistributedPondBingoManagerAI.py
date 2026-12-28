@@ -27,7 +27,7 @@ class DistributedPondBingoManagerAI(DistributedObjectAI):
         DistributedObjectAI.__init__(self, air)
         self.pond = pond
         self.members = {}              # avId -> the state that toon's client is in
-        self.catches = {}              # Unused catch from each angler's latest cast in this round
+        self.catches = {}              # Unused catch from each angler's latest fish/boot catch in this round
         self.phase = 'Idle'            # Idle, WaitCountdown, Playing, Over
         self.cardId = 0
         self.typeId = BingoGlobals.NORMAL_CARD

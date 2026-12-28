@@ -270,8 +270,6 @@ class DistributedRaceAI(DistributedObjectAI.DistributedObjectAI):
         if (racer.avId not in self.activityStarters or racer.exited or racer.avId in self.kickedAvIds
                 or not 0 < racer.totalTime <= RaceGlobals.getQualifyingTime(self.trackId)):
             return
-        if self.raceType == RaceGlobals.ToonBattle and len(self.activityStarters) < 2:
-            return
         toon = self.air.doId2do.get(racer.avId)
         if toon is not None and toon is racer.avatar:
             HollyJollyAI.recordCompletion(toon, 'race', time.time())

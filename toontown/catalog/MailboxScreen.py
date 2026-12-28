@@ -1,3 +1,4 @@
+import traceback
 from direct.directnotify.DirectNotifyGlobal import *
 from direct.gui.DirectGui import *
 from direct.showbase import DirectObject, PythonUtil
@@ -346,9 +347,13 @@ class MailboxScreen(DirectObject.DirectObject):
         if not self.acceptButton.isEmpty():
             self.acceptButton['state'] = DGG.DISABLED
         if self.currentItem:
-            if isinstance(self.currentItem, CatalogItem.CatalogItem):
-                self.currentItem.cleanupPicture()
+            item = self.currentItem
             self.currentItem = None
+            if isinstance(item, CatalogItem.CatalogItem):
+                try:
+                    item.cleanupPicture()
+                except Exception:
+                    self.notify.warning('cleanupPicture failed for %r: %s' % (item, traceback.format_exc()))
         return
 
     def checkFamily(self, doId):

@@ -15,7 +15,11 @@ class EffectManager(DirectObject):
             self.__removeEffect(effect)
 
     def addSplatEffect(self, spawner, splatName = 'splat-creampie', time = 1, size = 6, parent = render):
+        if spawner is None or spawner.isEmpty() or parent is None or parent.isEmpty():
+            return
         splat = globalPropPool.getProp(splatName)
+        if splat is None or splat.isEmpty():
+            return
         splatSeq = Sequence()
         splatType = globalPropPool.getPropType(splatName)
         splatShow = Func(self.__showProp, splat, size, parent, spawner.getPos(parent))
@@ -30,6 +34,8 @@ class EffectManager(DirectObject):
         self.effectList.append(splatSeq)
 
     def __showProp(self, prop, size, parent, pos):
+        if prop is None or prop.isEmpty() or parent is None or parent.isEmpty():
+            return
         prop.reparentTo(parent)
         prop.setScale(size)
         prop.setBillboardPointEye()

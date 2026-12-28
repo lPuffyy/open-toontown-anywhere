@@ -197,15 +197,20 @@ class ToonPresence(DistributedObjectGlobal):
         """A friend ended the friendship: forget them here too (our own district drops them from the saved list)."""
         if hasattr(base, 'localAvatar'):
             base.localAvatar.sendUpdate('removeFriend', [fromAvId])
-            for pair in list(base.localAvatar.friendsList):
-                if pair[0] == fromAvId:
-                    base.localAvatar.friendsList.remove(pair)
+            base.localAvatar.friendsList = [
+                pair for pair in base.localAvatar.friendsList if pair[0] != fromAvId
+            ]
             base.cr.friendsOnline.pop(fromAvId, None)
             try:
                 base.localAvatar.friendsNotify(fromAvId, 1)
             except Exception:
                 pass
             messenger.send('friendsListChanged')
+            try:
+                from otp.avatar import Avatar
+                Avatar.reconsiderAllUnderstandable()
+            except Exception:
+                pass
 
     def teleportQueryFrom(self, requesterId):
         if hasattr(base, 'localAvatar'):

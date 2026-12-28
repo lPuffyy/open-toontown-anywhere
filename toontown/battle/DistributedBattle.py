@@ -185,7 +185,7 @@ class DistributedBattle(DistributedBattleBase.DistributedBattleBase):
         for toon in self.toons:
             toon.startSmooth()
 
-        self.accept('resumeAfterReward', self.handleResumeAfterReward)
+        self.accept(self.uniqueName('resumeAfterReward'), self.handleResumeAfterReward)
         if self.interactiveProp:
             self.interactiveProp.gotoVictory()
         self.playReward(ts)
@@ -198,14 +198,14 @@ class DistributedBattle(DistributedBattleBase.DistributedBattleBase):
         if self.hasLocalToon():
             self.d_rewardDone(base.localAvatar.doId)
         self.movie.resetReward()
-        messenger.send('resumeAfterReward')
+        messenger.send(self.uniqueName('resumeAfterReward'))
 
     def handleResumeAfterReward(self):
         self.fsm.request('Resume')
 
     def exitReward(self):
         self.notify.debug('exitReward()')
-        self.ignore('resumeAfterReward')
+        self.ignore(self.uniqueName('resumeAfterReward'))
         self.movie.resetReward(finish=1)
         self._removeMembersKeep()
         NametagGlobals.setMasterArrowsOn(1)

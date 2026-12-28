@@ -79,8 +79,10 @@ class CatalogGardenItem(CatalogItem.CatalogItem):
 
     def cleanupPicture(self):
         CatalogItem.CatalogItem.cleanupPicture(self)
-        self.model.detachNode()
-        self.model = None
+        model = getattr(self, 'model', None)
+        if model is not None:
+            model.detachNode()
+            self.model = None
         return
 
     def output(self, store = -1):

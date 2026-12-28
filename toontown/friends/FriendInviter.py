@@ -54,8 +54,10 @@ class FriendInviter(DirectFrame):
         self.playerId = None
         self.playerName = None
         if avatar:
-            self.playerId = avatar.DISLid
-            self.playerName = avatar.DISLname + ' ' + str(avatar.DISLid)
+            self.playerId = getattr(avatar, 'DISLid', None)
+            dislName = getattr(avatar, 'DISLname', None)
+            if dislName is not None and self.playerId is not None:
+                self.playerName = dislName + ' ' + str(self.playerId)
         self.avDisableName = avDisableName
         self.playerFriend = 0
         self.fsm = ClassicFSM.ClassicFSM('FriendInviter', [State.State('off', self.enterOff, self.exitOff),
@@ -116,6 +118,7 @@ class FriendInviter(DirectFrame):
 
     def cleanup(self):
         self.fsm.request('cancel')
+        self.ignoreAll()
         del self.fsm
         self.destroy()
 
@@ -166,14 +169,16 @@ class FriendInviter(DirectFrame):
         self.bCancel.setPos(0.35, 0.0, -0.05)
         self.bCancel.show()
         self.bToon.show()
+        if self.avDisableName:
+            self.accept(self.avDisableName, self.__handleDisableAvatar)
         if self.wantPlayerFriends and base.cr.productName != 'DisneyOnline-UK' and base.cr.productName != 'DisneyOnline-AP':
             self.bPlayer.show()
         else:
             self.__handleToon()
-        self.accept(self.avDisableName, self.__handleDisableAvatar)
 
     def exitBegin(self):
-        self.ignore(self.avDisableName)
+        if self.avDisableName:
+            self.ignore(self.avDisableName)
         self.bToon.hide()
         if self.wantPlayerFriends and base.cr.productName != 'DisneyOnline-UK' and base.cr.productName != 'DisneyOnline-AP':
             self.bPlayer.hide()
@@ -182,7 +187,8 @@ class FriendInviter(DirectFrame):
 
     def enterCheck(self):
         myId = base.localAvatar.doId
-        self.accept(self.avDisableName, self.__handleDisableAvatar)
+        if self.avDisableName:
+            self.accept(self.avDisableName, self.__handleDisableAvatar)
         if self.avId == myId:
             self.fsm.request('self')
         elif not self.playerFriend and base.cr.isFriend(self.avId):
@@ -200,7 +206,8 @@ class FriendInviter(DirectFrame):
                 self.fsm.request('checkAvailability')
 
     def exitCheck(self):
-        self.ignore(self.avDisableName)
+        if self.avDisableName:
+            self.ignore(self.avDisableName)
 
     def enterTooMany(self):
         if self.playerFriend:
@@ -217,7 +224,8 @@ class FriendInviter(DirectFrame):
         self.bCancel.hide()
 
     def enterCheckAvailability(self):
-        self.accept(self.avDisableName, self.__handleDisableAvatar)
+        if self.avDisableName:
+            self.accept(self.avDisableName, self.__handleDisableAvatar)
         if not self.playerFriend:
             if self.avId not in base.cr.doId2do:
                 self.fsm.request('wentAway')
@@ -253,7 +261,8 @@ class FriendInviter(DirectFrame):
         self.accept('friendConsidering', self.__friendConsidering)
 
     def exitCheckAvailability(self):
-        self.ignore(self.avDisableName)
+        if self.avDisableName:
+            self.ignore(self.avDisableName)
         self.ignore('friendConsidering')
         self.ignore('friendResponse')
         self.bCancel.hide()
@@ -343,7 +352,7 @@ class FriendInviter(DirectFrame):
                 self['text'] = self['text'] + TTLocalizer.FriendInviterRemainToon % self.toonName
         else:
             self['text'] = TTLocalizer.FriendInviterEndFriendshipToon % self.getName()
-            if base.cr.playerFriendsManager.isPlayerFriend(self.playerId):
+            if self.playerId and base.cr.playerFriendsManager.isPlayerFriend(self.playerId):
                 self['text'] = self['text'] + TTLocalizer.FriendInviterRemainPlayer % self.playerName
         self.context = None
         self.bYes.show()
@@ -363,7 +372,7 @@ class FriendInviter(DirectFrame):
             base.cr.removeFriend(self.avId)
         self['text'] = OTPLocalizer.FriendInviterFriendsNoMore % self.getName()
         self.bOk.show()
-        if self.avId not in base.cr.doId2do:
+        if self.avDisableName and self.avId not in base.cr.doId2do:
             messenger.send(self.avDisableName)
 
     def exitFriendsNoMore(self):
@@ -388,13 +397,15 @@ class FriendInviter(DirectFrame):
         self.bOk.hide()
 
     def enterAsking(self):
-        self.accept(self.avDisableName, self.__handleDisableAvatar)
+        if self.avDisableName:
+            self.accept(self.avDisableName, self.__handleDisableAvatar)
         self['text'] = OTPLocalizer.FriendInviterAsking % self.toonName
         self.accept('friendResponse', self.__friendResponse)
         self.bCancel.show()
 
     def exitAsking(self):
-        self.ignore(self.avDisableName)
+        if self.avDisableName:
+            self.ignore(self.avDisableName)
         self.ignore('friendResponse')
         self.bCancel.hide()
 
