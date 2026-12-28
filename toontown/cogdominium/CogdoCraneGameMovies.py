@@ -20,6 +20,7 @@ class CogdoCraneGameIntro(CogdoGameMovie):
         self._lookAtTarget = None
         self.toonHead = None
         self.cogHead = None
+        self.suit = None
         self._clipPlane = None
         self._toonDialogueSfx = None
         self._cogDialogueSfx = None
@@ -37,6 +38,8 @@ class CogdoCraneGameIntro(CogdoGameMovie):
         suit.setScale(1, 1, 2)
         suit.setPos(0, 0, -4.4)
         suit.reparentTo(self.toonHead)
+        self.suit = suit
+        suit.loop('neutral')        # the disguise suit is its own character: without this it stood in its arms-out bind pose
         for part in suit.getHeadParts():
             part.hide()
 
@@ -49,12 +52,16 @@ class CogdoCraneGameIntro(CogdoGameMovie):
             if self._toonDialogueSfx:
                 self._toonDialogueSfx.play()
             self.toonHead.setClipPlane(self._clipPlane)
+            # the browser's graphics layer has no clip planes: also cut at the same line with a scissor box
+            self.toonHead.setScissor(self._clipPlane, Point3(-50, -50, 0), Point3(50, 50, 50))
         else:
             self.toonHead.reparentTo(hidden)
             self.cogHead.reparentTo(aspect2d)
             if self._cogDialogueSfx:
                 self._cogDialogueSfx.play()
             self.cogHead.setClipPlane(self._clipPlane)
+            # the browser's graphics layer has no clip planes: also cut at the same line with a scissor box
+            self.cogHead.setScissor(self._clipPlane, Point3(-50, -50, 0), Point3(50, 50, 50))
 
     def load(self):
         CogdoGameMovie.load(self)
@@ -150,13 +157,20 @@ class CogdoCraneGameIntro(CogdoGameMovie):
         CogdoGameMovie.unload(self)
         self._toonDialogueSfx = None
         self._cogDialogueSfx = None
+        if self.suit is not None:
+            self.suit.delete()
+            self.suit = None
         if self.toonHead is not None:
+            self.toonHead.clearClipPlane()
+            self.toonHead.clearScissor()
             self.toonHead.stopBlink()
             self.toonHead.stop()
             self.toonHead.removeNode()
             self.toonHead.delete()
             self.toonHead = None
         if self.cogHead is not None:
+            self.cogHead.clearClipPlane()
+            self.cogHead.clearScissor()
             self.cogHead.stop()
             self.cogHead.removeNode()
             self.cogHead.delete()

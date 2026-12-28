@@ -311,8 +311,8 @@ class DistCogdoCraneGame(CogdoCraneGameBase, DistCogdoLevelGame):
         self.geomRoot.reparentTo(render)
 
     def placeEntranceElev(self, elev):
-        elev.setPos(36.5, -158.0, 6.03)
-        elev.setHpr(0, 0, 0)
+        elev.setPos(36.5, -161.5, 6.03)
+        elev.setHpr(180, 0, 0)
 
     def enterGame(self):
         DistCogdoLevelGame.enterGame(self)
