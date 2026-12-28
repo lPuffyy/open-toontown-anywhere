@@ -4,6 +4,7 @@ from otp.avatar import DistributedAvatarAI
 from otp.avatar import PlayerBase
 from otp.distributed.ClsendTracker import ClsendTracker
 from otp.otpbase import OTPGlobals
+from otp.otpbase.PlainText import plainText
 
 class DistributedPlayerAI(DistributedAvatarAI.DistributedAvatarAI, PlayerBase.PlayerBase, ClsendTracker):
 
@@ -87,7 +88,7 @@ class DistributedPlayerAI(DistributedAvatarAI.DistributedAvatarAI, PlayerBase.Pl
         self.air.writeServerEvent('setMaxHp', self.doId, '%s' % maxHp)
 
     def d_setSystemMessage(self, aboutId, chatString):
-        self.sendUpdate('setSystemMessage', [aboutId, chatString])
+        self.sendUpdate('setSystemMessage', [aboutId, plainText(chatString, 256)])
 
     def d_setCommonChatFlags(self, flags):
         self.sendUpdate('setCommonChatFlags', [flags])

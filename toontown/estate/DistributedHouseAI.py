@@ -3,6 +3,7 @@ from direct.distributed.ClockDelta import *
 from panda3d.core import *
 from toontown.ai.ToontownAIMsgTypes import *
 from direct.distributed import DistributedObjectAI
+from otp.otpbase.PlainText import plainText
 from . import DistributedHouseAI
 # import DistributedGardenAI
 
@@ -434,7 +435,7 @@ class DistributedHouseAI(DistributedObjectAI.DistributedObjectAI):
         self.name = name
 
     def d_setName(self, name):
-        self.sendUpdate("setName", [name])
+        self.sendUpdate("setName", [plainText(name)])
 
     def getName(self):
         return self.name

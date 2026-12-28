@@ -14,6 +14,7 @@ import traceback
 
 from direct.directnotify import DirectNotifyGlobal
 from panda3d.core import ConfigVariableString
+from otp.otpbase.PlainText import plainText
 
 from toontown.hood import ZoneUtil
 from toontown.toonbase import ToontownGlobals, TTLocalizer
@@ -157,7 +158,7 @@ class ModToolsAI:
 
     def __do(self, cmd, toon):
         action = cmd.get('action')
-        text = str(cmd.get('text', ''))[:400]       # a ban notice is its length plus a reason of up to 250
+        text = plainText(cmd.get('text', ''), 400)  # a ban notice is its length plus a reason of up to 250
         self.notify.info('moderator panel (%s): %s toon %s %s %s' % (cmd.get('by', '?'), action, toon.doId, text, cmd.get('op', '')))
         if action == 'message':
             toon.d_setSystemMessage(0, text)
@@ -321,7 +322,7 @@ def clamp(value, low, high):
 
 
 def checkName(value):
-    newName = ' '.join(str(value or '').split())
+    newName = ' '.join(plainText(value or '').split())
     if not 1 <= len(newName) <= 30:
         raise ModError('A name needs 1 to 30 letters.')
     return newName

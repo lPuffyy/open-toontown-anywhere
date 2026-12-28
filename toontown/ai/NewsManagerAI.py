@@ -1,5 +1,6 @@
 from direct.directnotify import DirectNotifyGlobal
 from direct.distributed.DistributedObjectAI import DistributedObjectAI
+from otp.otpbase.PlainText import plainText
 
 
 class NewsManagerAI(DistributedObjectAI):
@@ -26,7 +27,7 @@ class NewsManagerAI(DistributedObjectAI):
             self.sendUpdateToAvatarId(avatar.getDoId(), 'holidayNotify', [])
 
     def sendSystemMessage(self, message, style=0):
-        self.sendUpdate('sendSystemMessage', [message, style])
+        self.sendUpdate('sendSystemMessage', [plainText(message), style])
 
     def d_setHolidayIdList(self, holidayIds):
         """Tell every player in this district which holidays are on. The list is kept by the server, so players who arrive later get it too."""

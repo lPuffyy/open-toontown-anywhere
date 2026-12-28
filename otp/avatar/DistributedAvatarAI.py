@@ -1,5 +1,6 @@
 from otp.ai.AIBaseGlobal import *
 from otp.otpbase import OTPGlobals
+from otp.otpbase.PlainText import plainText
 from direct.fsm import ClassicFSM
 from direct.fsm import State
 from direct.distributed import DistributedNodeAI
@@ -17,7 +18,7 @@ class DistributedAvatarAI(DistributedNodeAI.DistributedNodeAI):
         self.d_setName(name)
 
     def d_setName(self, name):
-        self.sendUpdate('setName', [name])
+        self.sendUpdate('setName', [plainText(name)])
 
     def setName(self, name):
         self.name = name
