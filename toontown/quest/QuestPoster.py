@@ -401,19 +401,14 @@ class QuestPoster(DirectFrame):
                 infoText = TTLocalizer.QuestPageDestination % (toNpcBuildingName, toNpcStreetName, toNpcLocationName)
         elif quest.getType() == Quests.TrackChoiceQuest:
             frameBgColor = 'green'
-            invModel = loader.loadModel('phase_3.5/models/gui/inventory_icons')
-            track1, track2 = quest.getChoices()
-            lIconGeom = invModel.find('**/' + AvPropsNew[track1][1])
+            lIconGeom = self.createNpcToonHead(toNpcId)
+            lIconGeomScale = IMAGE_SCALE_SMALL
             if not fComplete:
-                auxText = TTLocalizer.QuestPosterAuxOr
-                lPos.setX(-0.18)
-                rIconGeom = invModel.find('**/' + AvPropsNew[track2][1])
                 infoText = TTLocalizer.QuestPageNameAndDestination % (toNpcName,
                  toNpcBuildingName,
                  toNpcStreetName,
                  toNpcLocationName)
                 infoZ = -0.02
-            invModel.removeNode()
         elif quest.getType() == Quests.BuildingQuest:
             frameBgColor = 'blue'
             track = quest.getBuildingTrack()

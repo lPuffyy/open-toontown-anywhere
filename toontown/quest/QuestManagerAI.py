@@ -81,6 +81,12 @@ class QuestManagerAI:
         # Since the ToonHQ could match multiple quests on the av list, we need
         # to prioritize what they give their attention to first. I think it
         # makes sense for them to clear complete quests first
+        updatedQuests = []
+        for questId, fromNpc, toNpc, reward, progress in av.quests:
+            step = Quests.getAvailableQuestStep(questId, av)
+            updatedQuests.append((step, fromNpc, toNpc, reward, progress if step == questId else 0))
+        if any(old[0] != new[0] for old, new in zip(av.quests, updatedQuests)):
+            av.b_setQuests(updatedQuests)
         for questDesc in av.quests:
 
             # Sanity check for rogue quests
@@ -268,7 +274,7 @@ class QuestManagerAI:
             self.notify.debug("completeQuest: presentTrackChoice avId: %s, npcId: %s, questId: %s" %
                               (av.getDoId(), npc.getNpcId(), questId))
             quest = Quests.getQuest(questId)
-            tracks = quest.getChoices()
+            tracks = quest.getChoices(av)
             npc.presentTrackChoice(av.getDoId(), questId, tracks)
             # Do not increment reward until avatar has chosen track
             # This happens in avatarChoseTrack
@@ -434,6 +440,10 @@ class QuestManagerAI:
         self.notify.info("avatarChoseTrack: avId: %s trackId: %s" % (avId, trackId))
         av = self.air.doId2do.get(avId)
         if av:
+            if (not any(quest[0] == questId for quest in av.quests)
+                    or trackId not in Quests.getQuest(questId).getChoices(av)):
+                npc.cancelChoseTrack(avId)
+                return
             # Remove the track choice quest
             av.removeQuest(questId)
             # Update the toon with the reward
