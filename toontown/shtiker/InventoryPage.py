@@ -25,8 +25,21 @@ class InventoryPage(ShtikerPage.ShtikerPage):
          0.1), borderWidth=(0.025, 0.025), scale=1.1, frameColor=(0.4, 0.6, 0.4, 1), barColor=(0.9, 1, 0.7, 1), text='0/0', text_scale=0.15, text_fg=(0.05, 0.14, 0.4, 1), text_align=TextNode.ACenter, text_pos=(0, -0.22))
         self.trackProgress.hide()
         jarGui = loader.loadModel('phase_3.5/models/gui/jar_gui')
-        self.moneyDisplay = DirectLabel(parent=self, relief=None, pos=(0.55, 0, -0.5), scale=0.8, text=str(base.localAvatar.getMoney()), text_scale=0.18, text_fg=(0.95, 0.95, 0, 1), text_shadow=(0, 0, 0, 1), text_pos=(0, -0.1, 0), image=jarGui.find('**/Jar'), text_font=ToontownGlobals.getSignFont())
+        self.moneyDisplay = DirectLabel(parent=self, relief=None, pos=(0.425, 0, -0.49), scale=0.48, text=str(base.localAvatar.getMoney()), text_scale=0.17, text_fg=(0.95, 0.95, 0, 1), text_shadow=(0, 0, 0, 1), text_pos=(0, -0.1), image=jarGui.find('**/Jar'), text_font=ToontownGlobals.getSignFont())
         jarGui.removeNode()
+        bankModel = loader.loadModel('phase_5.5/models/estate/jellybeanBank.bam')
+        bankModel.setDepthWrite(True)
+        bankModel.setDepthTest(True)
+        beans = bankModel.find('**/jellybeans')
+        if not beans.isEmpty():
+            beans.setDepthWrite(False)
+            beans.setDepthTest(False)
+        self.bankDisplay = DirectLabel(parent=self, relief=None, pos=(0.695, 0, -0.49), scale=0.50,
+                                       text=str(base.localAvatar.getBankMoney()), text_scale=0.15,
+                                       text_fg=(0.95, 0.95, 0, 1), text_shadow=(0, 0, 0, 1),
+                                       text_pos=(0, -0.09), geom=bankModel, geom_scale=0.054,
+                                       geom_pos=(0, 10, -0.22), text_font=ToontownGlobals.getSignFont())
+        bankModel.removeNode()
         return
 
     def unload(self):
@@ -36,17 +49,31 @@ class InventoryPage(ShtikerPage.ShtikerPage):
     def __moneyChange(self, money):
         self.moneyDisplay['text'] = str(money)
 
+    def __bankMoneyChange(self, money):
+        self.bankDisplay['text'] = str(money)
+
+    def __showBalances(self):
+        avatar = base.localAvatar
+        self.__moneyChange(avatar.getMoney())
+        self.__bankMoneyChange(avatar.getBankMoney())
+        self.accept(avatar.uniqueName('moneyChange'), self.__moneyChange)
+        self.accept(avatar.uniqueName('bankMoneyChange'), self.__bankMoneyChange)
+
+    def __hideBalances(self):
+        avatar = base.localAvatar
+        self.ignore(avatar.uniqueName('moneyChange'))
+        self.ignore(avatar.uniqueName('bankMoneyChange'))
+
     def enter(self):
         ShtikerPage.ShtikerPage.enter(self)
         base.localAvatar.inventory.setActivateMode('book')
         base.localAvatar.inventory.show()
         base.localAvatar.inventory.reparentTo(self)
-        self.moneyDisplay['text'] = str(base.localAvatar.getMoney())
+        self.__showBalances()
         self.accept('enterBookDelete', self.enterDeleteMode)
         self.accept('exitBookDelete', self.exitDeleteMode)
         self.accept('enterTrackFrame', self.updateTrackInfo)
         self.accept('exitTrackFrame', self.clearTrackInfo)
-        self.accept(localAvatar.uniqueName('moneyChange'), self.__moneyChange)
 
     def exit(self):
         ShtikerPage.ShtikerPage.exit(self)
@@ -55,7 +82,7 @@ class InventoryPage(ShtikerPage.ShtikerPage):
         self.ignore('exitBookDelete')
         self.ignore('enterTrackFrame')
         self.ignore('exitTrackFrame')
-        self.ignore(localAvatar.uniqueName('moneyChange'))
+        self.__hideBalances()
         self.makePageWhite(None)
         base.localAvatar.inventory.hide()
         base.localAvatar.inventory.reparentTo(hidden)
@@ -137,10 +164,9 @@ class InventoryPage(ShtikerPage.ShtikerPage):
         base.localAvatar.inventory.setActivateMode('book')
         base.localAvatar.inventory.show()
         base.localAvatar.inventory.reparentTo(self)
-        self.moneyDisplay['text'] = str(base.localAvatar.getMoney())
+        self.__showBalances()
         self.accept('enterTrackFrame', self.updateTrackInfo)
         self.accept('exitTrackFrame', self.clearTrackInfo)
-        self.accept(localAvatar.uniqueName('moneyChange'), self.__moneyChange)
         self.reparentTo(aspect2d)
         self.title.hide()
         self.show()
@@ -151,7 +177,7 @@ class InventoryPage(ShtikerPage.ShtikerPage):
         self.onscreen = 0
         self.ignore('enterTrackFrame')
         self.ignore('exitTrackFrame')
-        self.ignore(localAvatar.uniqueName('moneyChange'))
+        self.__hideBalances()
         base.localAvatar.inventory.hide()
         base.localAvatar.inventory.reparentTo(hidden)
         self.reparentTo(self.book)
