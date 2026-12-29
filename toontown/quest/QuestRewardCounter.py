@@ -144,10 +144,8 @@ class QuestRewardCounter:
             self.notify.info('Changed avatar %d to have teleportAccess %s instead of %s' % (av.doId, self.teleportAccess, av.teleportZoneArray))
             av.b_setTeleportAccess(self.teleportAccess)
             anyChanged = 1
-        if self.trackAccess != av.trackArray:
-            self.notify.info('Changed avatar %d to have trackAccess %s instead of %s' % (av.doId, self.trackAccess, av.trackArray))
-            av.b_setTrackAccess(self.trackAccess)
-            anyChanged = 1
+        # Completed tiers store generic training rewards, so their history cannot
+        # reconstruct which starter or training tracks the Toon actually picked.
         if av.fixTrackAccess():
             anyChanged = 1
         return anyChanged
