@@ -370,7 +370,7 @@ class DistributedPhoneAI(DistributedFurnitureItemAI.DistributedFurnitureItemAI):
                 if limitCode != ToontownGlobals.P_ItemAvailable:
                     return respond(limitCode)
                 if price > 0:
-                    av.takeMoney(price)
+                    av.takeMoney(price, bankFirst=True)
                 if mins <= 0:
                     target.b_setMailboxContents(target.mailboxContents + [item])
                     target.b_setCatalogNotify(target.catalogNotify, ToontownGlobals.NewItems)
@@ -413,7 +413,7 @@ class DistributedPhoneAI(DistributedFurnitureItemAI.DistributedFurnitureItemAI):
                 if code != ToontownGlobals.P_ItemAvailable:
                     return respond(code)
                 if price > 0:
-                    av.takeMoney(price)
+                    av.takeMoney(price, bankFirst=True)
                 respond(sentCode(found))
             except Exception:
                 self.notify.warning('gift answer failed: %s' % traceback.format_exc())
@@ -437,7 +437,7 @@ class DistributedPhoneAI(DistributedFurnitureItemAI.DistributedFurnitureItemAI):
                 if av.getTotalMoney() < price:
                     return respond(ToontownGlobals.P_NotEnoughMoney)
                 if price > 0:
-                    av.takeMoney(price)
+                    av.takeMoney(price, bankFirst=True)
                 if getDeliveryMinutes(found) <= 0:
                     proxy.mailboxContents.append(item)
                     catalogNotify = fields.get('setCatalogNotify', (0, 0))[0]

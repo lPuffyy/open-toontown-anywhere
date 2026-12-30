@@ -146,10 +146,9 @@ def assignRewards(activeToons, toonSkillPtsGained, suitsKilled, zoneId, helpfulT
                     BattleExperienceAINotify.info('toon %d maxed track %d: awarded its level 7 gag' % (toon.doId, i))
                 exp = totalExp - unlockAt
             if totalExp >= needed or totalExp >= ToontownBattleGlobals.MaxSkill:
-                if toon.inventory.totalProps < toon.getMaxCarry() and not hasUber:
-                    uberLevel = ToontownBattleGlobals.LAST_REGULAR_GAG_LEVEL + 1
-                    toon.inventory.addItem(i, uberLevel)
-                    toon.experience.setExp(i, ToontownBattleGlobals.Levels[i][ToontownBattleGlobals.LAST_REGULAR_GAG_LEVEL + 1])
+                uberLevel = ToontownBattleGlobals.LAST_REGULAR_GAG_LEVEL + 1
+                if not hasUber and toon.inventory.addItem(i, uberLevel) > 0:
+                    toon.experience.setExp(i, ToontownBattleGlobals.Levels[i][uberLevel])
                 else:
                     toon.experience.setExp(i, ToontownBattleGlobals.MaxSkill)
             else:

@@ -2,11 +2,14 @@ from direct.interval.IntervalGlobal import *
 from panda3d.core import *
 from toontown.toonbase import TTLocalizer
 from toontown.toonbase import ToontownBattleGlobals
+from toontown.toonbase import ToontownGlobals
 from toontown.battle import BattleParticles
 from direct.particles import Particles
 import random
 TTBG = ToontownBattleGlobals
 TTL = TTLocalizer
+_beanGainLabel = None
+_beanGainSeq = None
 EFFECT_RADIUS = 30
 RESISTANCE_TOONUP = 0
 RESISTANCE_RESTOCK = 1
@@ -124,6 +127,49 @@ def getRandomId():
     return encodeId(menuIndex, itemIndex)
 
 
+def getMoneyEffectValue(itemValue, holidayIds = None):
+    if itemValue > 0 and ToontownGlobals.isDoubleJellybeanHoliday(holidayIds):
+        return itemValue * 2
+    return itemValue
+
+
+def _cleanupJellybeanGainPopup():
+    global _beanGainLabel, _beanGainSeq
+    if _beanGainSeq is not None:
+        _beanGainSeq.pause()
+        _beanGainSeq = None
+    if _beanGainLabel is not None:
+        _beanGainLabel.destroy()
+        _beanGainLabel = None
+
+
+def showJellybeanGainPopup(amount, isDoubled = False):
+    global _beanGainLabel, _beanGainSeq
+    if amount <= 0:
+        return
+    _cleanupJellybeanGainPopup()
+    from direct.gui.DirectGui import DirectLabel
+    labelText = '+%d Jellybeans! (2x)' % amount if isDoubled else '+%d Jellybeans!' % amount
+    _beanGainLabel = DirectLabel(
+        parent=aspect2d,
+        relief=None,
+        text=labelText,
+        text_font=ToontownGlobals.getSignFont(),
+        text_scale=0.075,
+        text_fg=(1.0, 0.9, 0.15, 1.0),
+        text_shadow=(0.0, 0.0, 0.0, 1.0),
+        pos=(0.0, 0.0, 0.55),
+    )
+    _beanGainSeq = Sequence(
+        Parallel(
+            LerpPosInterval(_beanGainLabel, 2.2, Point3(0.0, 0.0, 0.68), startPos=Point3(0.0, 0.0, 0.55), blendType='easeOut'),
+            Sequence(Wait(1.4), LerpColorScaleInterval(_beanGainLabel, 0.8, Vec4(1.0, 1.0, 1.0, 0.0))),
+        ),
+        Func(_cleanupJellybeanGainPopup),
+    )
+    _beanGainSeq.start()
+
+
 def doEffect(textId, speakingToon, nearbyToons):
     menuIndex, itemIndex = decodeId(textId)
     itemValue = getItemValue(textId)
@@ -131,6 +177,13 @@ def doEffect(textId, speakingToon, nearbyToons):
         effect = BattleParticles.loadParticleFile('resistanceEffectSparkle.ptf')
         fadeColor = VBase4(1, 0.5, 1, 1)
     elif menuIndex == RESISTANCE_MONEY:
+        if hasattr(base, 'localAvatar') and base.localAvatar and base.localAvatar.doId in nearbyToons:
+            newsMgr = getattr(getattr(base, 'cr', None), 'newsManager', None)
+            holidayIds = newsMgr.getHolidayIdList() if newsMgr else ()
+            isDoubled = itemValue > 0 and ToontownGlobals.isDoubleJellybeanHoliday(holidayIds)
+            gained = getMoneyEffectValue(itemValue, holidayIds)
+            if gained > 0:
+                showJellybeanGainPopup(gained, isDoubled=isDoubled)
         effect = BattleParticles.loadParticleFile('resistanceEffectBean.ptf')
         bean = loader.loadModel('phase_4/models/props/jellybean4.bam')
         bean = bean.find('**/jellybean')

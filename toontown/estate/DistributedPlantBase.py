@@ -13,20 +13,50 @@ class DistributedPlantBase(DistributedLawnDecor.DistributedLawnDecor):
         self.model = None
         self.growthLevel = -1
         self.waterTrackDict = {}
+        self._wateringLocal = False
+        self._waterCans = {}
+        self._waterTimeoutName = None
         return
+
+    def _clearWaterStartTimeout(self):
+        if self._waterTimeoutName:
+            taskMgr.remove(self._waterTimeoutName)
+            self._waterTimeoutName = None
+
+    def _onWaterStartTimeout(self, task = None):
+        self._waterTimeoutName = None
+        if self._wateringLocal:
+            self.finishInteraction()
+        return None
+
+    def _stopWaterTracks(self):
+        if self.waterTrackDict:
+            for waterTrack in list(self.waterTrackDict.values()):
+                if waterTrack:
+                    waterTrack.pause()
+            self.waterTrackDict.clear()
+        for can in list(self._waterCans.values()):
+            if can and not can.isEmpty():
+                can.removeNode()
+        self._waterCans.clear()
 
     def delete(self):
         self.notify.debug('delete')
-        for waterTrack in list(self.waterTrackDict.values()):
-            if waterTrack:
-                waterTrack.finish()
-
+        self._clearWaterStartTimeout()
+        self._stopWaterTracks()
         self.waterTrackDict = None
         DistributedLawnDecor.DistributedLawnDecor.delete(self)
         return
 
     def disable(self):
         self.notify.debug('disable')
+        self._clearWaterStartTimeout()
+        if self._wateringLocal:
+            self.sendUpdate('waterPlantDone')
+            self._wateringLocal = False
+            if hasattr(base, 'localAvatar') and base.localAvatar and base.localAvatar.inGardenAction == self:
+                base.localAvatar.handleEndPlantInteraction(self)
+        self._stopWaterTracks()
         DistributedLawnDecor.DistributedLawnDecor.disable(self)
 
     def loadModel(self):
@@ -91,12 +121,17 @@ class DistributedPlantBase(DistributedLawnDecor.DistributedLawnDecor):
         base.localAvatar.addShovelRelatedDoId(self.doId)
 
     def handleExitPlot(self, entry = None):
-        DistributedLawnDecor.DistributedLawnDecor.handleExitPlot(self, entry)
+        if not self._wateringLocal:
+            DistributedLawnDecor.DistributedLawnDecor.handleExitPlot(self, entry)
         base.localAvatar.removeShovelRelatedDoId(self.doId)
         self.ignore('water-plant')
 
     def handleWatering(self):
+        self._wateringLocal = True
         self.startInteraction()
+        self._clearWaterStartTimeout()
+        self._waterTimeoutName = self.uniqueName('water-start-timeout')
+        taskMgr.doMethodLater(6.0, self._onWaterStartTimeout, self._waterTimeoutName)
         self.sendUpdate('waterPlant')
 
     def __handleWatering(self, plantToWaterId):
@@ -167,20 +202,45 @@ class DistributedPlantBase(DistributedLawnDecor.DistributedLawnDecor):
         return modelName
 
     def setMovie(self, mode, avId):
+        if mode == GardenGlobals.MOVIE_CLEAR:
+            return
         if mode == GardenGlobals.MOVIE_WATER:
+            if not self.isGenerated() or getattr(self, 'movieNode', None) is None:
+                return
+            if avId == localAvatar.doId:
+                self._clearWaterStartTimeout()
             self.doWaterTrack(avId)
         elif mode == GardenGlobals.MOVIE_FINISHPLANTING:
             self.doFinishPlantingTrack(avId)
         elif mode == GardenGlobals.MOVIE_REMOVE:
             self.doDigupTrack(avId)
 
+    def _cleanupWaterTrackEntry(self, avId):
+        if self.waterTrackDict is not None:
+            self.waterTrackDict.pop(avId, None)
+        can = self._waterCans.pop(avId, None)
+        if can and not can.isEmpty():
+            can.removeNode()
+
     def doWaterTrack(self, avId):
+        if self.waterTrackDict is None:
+            self.waterTrackDict = {}
+        oldTrack = self.waterTrackDict.pop(avId, None)
+        if oldTrack:
+            oldTrack.pause()
+        oldCan = self._waterCans.pop(avId, None)
+        if oldCan and not oldCan.isEmpty():
+            oldCan.removeNode()
         toon = base.cr.doId2do.get(avId)
         if not toon:
+            if avId == localAvatar.doId:
+                self._wateringLocal = False
+                self.finishInteraction()
             return
         can = toon.getWateringCanModel()
         can.hide()
         can.reparentTo(toon.rightHand)
+        self._waterCans[avId] = can
         track = Sequence()
         track.append(self.startCamIval(avId))
         track.append(self.generateToonMoveTrack(toon))
@@ -191,6 +251,7 @@ class DistributedPlantBase(DistributedLawnDecor.DistributedLawnDecor):
         if avId == localAvatar.doId:
             track.append(Func(self.sendUpdate, 'waterPlantDone'))
             track.append(Func(self.finishInteraction))
+        track.append(Func(self._cleanupWaterTrackEntry, avId))
         track.start()
         self.waterTrackDict[avId] = track
 
@@ -218,6 +279,14 @@ class DistributedPlantBase(DistributedLawnDecor.DistributedLawnDecor):
     def canBeWatered(self):
         return 1
 
+    def interactionDenied(self, avId):
+        if avId == localAvatar.doId:
+            self._clearWaterStartTimeout()
+            self._wateringLocal = False
+        DistributedLawnDecor.DistributedLawnDecor.interactionDenied(self, avId)
+
     def finishInteraction(self):
+        self._clearWaterStartTimeout()
+        self._wateringLocal = False
         DistributedLawnDecor.DistributedLawnDecor.finishInteraction(self)
         base.localAvatar.handleEndPlantInteraction(self)

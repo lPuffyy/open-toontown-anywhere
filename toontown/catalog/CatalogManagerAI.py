@@ -146,7 +146,7 @@ class CatalogManagerAI(DistributedObjectAI):
             return ToontownGlobals.P_NotEnoughMoney
 
         if price > 0:
-            av.takeMoney(price)
+            av.takeMoney(price, bankFirst=True)
         if emblemPrices:
             av.subtractEmblems(emblemPrices)
 

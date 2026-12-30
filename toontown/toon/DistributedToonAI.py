@@ -2782,14 +2782,21 @@ class DistributedToonAI(DistributedPlayerAI.DistributedPlayerAI, DistributedSmoo
             bankMoney = self.bankMoney + overflowMoney
             self.b_setBankMoney(bankMoney)
 
-    def takeMoney(self, deltaMoney, bUseBank = True):
+    def takeMoney(self, deltaMoney, bUseBank = True, bankFirst = False):
         totalMoney = self.money
         if bUseBank:
             totalMoney += self.bankMoney
         if deltaMoney > totalMoney:
             self.notify.warning('Not enough money! AvId: %s Has:%s Charged:%s' % (self.doId, totalMoney, deltaMoney))
             return False
-        if bUseBank and deltaMoney > self.money:
+        if bUseBank and bankFirst:
+            fromBank = min(self.bankMoney, deltaMoney)
+            if fromBank > 0:
+                self.b_setBankMoney(self.bankMoney - fromBank)
+            remainder = deltaMoney - fromBank
+            if remainder > 0:
+                self.b_setMoney(self.money - remainder)
+        elif bUseBank and deltaMoney > self.money:
             self.b_setBankMoney(self.bankMoney - (deltaMoney - self.money))
             self.b_setMoney(0)
         else:
@@ -3068,7 +3075,10 @@ class DistributedToonAI(DistributedPlayerAI.DistributedPlayerAI, DistributedSmoo
             if msgValue == -1:
                 self.addMoney(999999)
             else:
-                self.addMoney(msgValue)
+                holidayMgr = getattr(self.air, 'holidayManager', None)
+                holidays = getattr(holidayMgr, 'currentHolidays', ()) if holidayMgr else ()
+                amount = msgValue * 2 if ToontownGlobals.isDoubleJellybeanHoliday(holidays) else msgValue
+                self.addMoney(amount)
             self.notify.debug('Money for ' + self.name)
 
     def squish(self, damage):

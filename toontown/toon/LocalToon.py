@@ -1593,7 +1593,7 @@ class LocalToon(DistributedToon.DistributedToon, LocalAvatar.LocalAvatar):
         if deduct == 0:
             self.showingWateringCan = 0
         if self.wateringCanButtonActiveCount < 1:
-            wateringCanButtonActiveCount = 0
+            self.wateringCanButtonActiveCount = 0
             if self.showingWateringCan == 0:
                 self.__wateringCanButton.hide()
             self.handleAllGardeningButtonsHidden()

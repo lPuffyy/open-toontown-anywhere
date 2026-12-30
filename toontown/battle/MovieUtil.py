@@ -168,11 +168,20 @@ def insertDeathSuit(suit, deathSuit, battle = None, pos = None, hpr = None):
     return
 
 
+def _cleanupDedicatedLoseActor(suit, deathSuit):
+    if deathSuit is None or deathSuit.isEmpty():
+        return
+    deathSuit.detachNode()
+    if deathSuit is suit:
+        return
+    if getattr(suit, 'loseActor', None) is deathSuit:
+        suit.loseActor = None
+    deathSuit.cleanup()
+
+
 def removeDeathSuit(suit, deathSuit):
     notify.debug('removeDeathSuit()')
-    if not deathSuit.isEmpty():
-        deathSuit.detachNode()
-        suit.cleanupLoseActor()
+    _cleanupDedicatedLoseActor(suit, deathSuit)
 
 
 def insertReviveSuit(suit, deathSuit, battle = None, pos = None, hpr = None):
@@ -194,11 +203,10 @@ def insertReviveSuit(suit, deathSuit, battle = None, pos = None, hpr = None):
 
 def removeReviveSuit(suit, deathSuit):
     notify.debug('removeDeathSuit()')
+    suit._movieRevivePending = False
     suit.setSkelecog(1)
     suit.show()
-    if not deathSuit.isEmpty():
-        deathSuit.detachNode()
-        suit.cleanupLoseActor()
+    _cleanupDedicatedLoseActor(suit, deathSuit)
     suit.healthBar.show()
     suit.reseatHealthBarForSkele()
 
@@ -253,7 +261,11 @@ def createSuitReviveTrack(suit, toon, battle, npcs = []):
     suitPos, suitHpr = battle.getActorPosHpr(suit)
     if hasattr(suit, 'battleTrapProp') and suit.battleTrapProp and suit.battleTrapProp.getName() == 'traintrack' and not suit.battleTrapProp.isHidden():
         suitTrack.append(createTrainTrackAppearTrack(suit, toon, battle, npcs))
-    deathSuit = suit.getLoseActor()
+    if hasattr(suit, 'createLoseActor'):
+        deathSuit = suit.createLoseActor(isSkeleton=False)
+    else:
+        deathSuit = suit.getLoseActor()
+    suit._movieRevivePending = True
     suitTrack.append(Func(notify.debug, 'before insertDeathSuit'))
     suitTrack.append(Func(insertReviveSuit, suit, deathSuit, battle, suitPos, suitHpr))
     suitTrack.append(Func(notify.debug, 'before actorInterval lose'))
@@ -299,7 +311,12 @@ def createSuitDeathTrack(suit, toon, battle, npcs = []):
     suitPos, suitHpr = battle.getActorPosHpr(suit)
     if hasattr(suit, 'battleTrapProp') and suit.battleTrapProp and suit.battleTrapProp.getName() == 'traintrack' and not suit.battleTrapProp.isHidden():
         suitTrack.append(createTrainTrackAppearTrack(suit, toon, battle, npcs))
-    deathSuit = suit.getLoseActor()
+    willBeSkeleton = bool(getattr(suit, 'isSkeleton', 0) or getattr(suit, '_movieRevivePending', False))
+    suit._movieRevivePending = False
+    if hasattr(suit, 'createLoseActor'):
+        deathSuit = suit.createLoseActor(isSkeleton=willBeSkeleton)
+    else:
+        deathSuit = suit.getLoseActor()
     suitTrack.append(Func(notify.debug, 'before insertDeathSuit'))
     suitTrack.append(Func(insertDeathSuit, suit, deathSuit, battle, suitPos, suitHpr))
     suitTrack.append(Func(notify.debug, 'before actorInterval lose'))
