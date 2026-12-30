@@ -568,7 +568,8 @@ class DistributedBossbotBossAI(DistributedBossCogAI.DistributedBossCogAI, FSM.FS
 
     def givePinkSlipReward(self, toon):
         self.notify.debug('TODO give pink slip to %s' % toon)
-        toon.addPinkSlips(self.battleDifficulty + 1)
+        # Exclude the 1-2 Pink Slip rewards moved to Bossbot Field Offices.
+        toon.addPinkSlips(max(3, self.battleDifficulty + 1))
 
     def getThreat(self, toonId):
         if toonId in self.threatDict:

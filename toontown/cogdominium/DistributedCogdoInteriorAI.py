@@ -141,7 +141,10 @@ class DistributedCogdoInteriorAI(DistributedObjectAI.DistributedObjectAI):
         self.fsm.enterInitialState()
         safeZone = ZoneUtil.getCanonicalHoodId(self.extZoneId)
         difficulty = SafeZones.index(safeZone)
+        self.foDifficulty = difficulty
         self.SOSCard = self.chooseSOSCard(difficulty)
+        self.uniteAwarded = self.chooseSmallUnite(difficulty) if self.bldg.track == 'm' else -1
+        self.summonAwarded = -1
 
     def generateWithRequired(self, zoneId):
         self._disCleanupTask = None
@@ -201,6 +204,12 @@ class DistributedCogdoInteriorAI(DistributedObjectAI.DistributedObjectAI):
 
     def getSOSNpcId(self):
         return self.SOSCard or 0          # a required field cannot be None (chooseSOSCard gives None for a difficulty outside 0-5)
+
+    def getUniteAwarded(self):
+        return self.uniteAwarded
+
+    def getSummonAwarded(self):
+        return self.summonAwarded
 
     def getFOType(self):
         return ord(self.bldg.track)
@@ -617,6 +626,8 @@ class DistributedCogdoInteriorAI(DistributedObjectAI.DistributedObjectAI):
     def exitGame(self):
         self.sendUpdate('setSOSNpcId', [
             self.SOSCard or 0])
+        self.sendUpdate('setUniteAwarded', [
+            self.uniteAwarded])
         self.sendUpdate('setFOType', [
             ord(self.bldg.track)])
 
@@ -991,7 +1002,17 @@ class DistributedCogdoInteriorAI(DistributedObjectAI.DistributedObjectAI):
                 toon = self.air.doId2do.get(v)
                 if toon:
                     self.notify.info('Reward State: toonId:%d laff:%d/%d get ready for the victors to come outside' % (toon.doId, toon.hp, toon.maxHp))
-                    if not toon.attemptAddNPCFriend(self.SOSCard, numCalls = 1):
+                    if self.bldg.track == 'm':
+                        if self.uniteAwarded >= 0:
+                            toon.addResistanceMessage(self.uniteAwarded)
+                            self.notify.info('Reward State: awarded small unite %d to %s' % (self.uniteAwarded, v))
+                    elif self.bldg.track == 'l':
+                        suitIdx = self.chooseSingleCogSummon(toon, self.foDifficulty)
+                        toon.addCogSummonsEarned(suitIdx, 'single')
+                        self.summonAwarded = suitIdx
+                        self.sendUpdateToAvatarId(v, 'setSummonAwarded', [suitIdx])
+                        self.notify.info('Reward State: awarded single cog summon %d to %s' % (suitIdx, v))
+                    elif not toon.attemptAddNPCFriend(self.SOSCard, numCalls = 1):
                         self.notify.info('%s.unable to add NPCFriend %s to %s.' % (self.doId, self.SOSCard, v))
 
         self.bldg.fsm.request('waitForVictorsFromCogdo', [
@@ -1014,6 +1035,40 @@ class DistributedCogdoInteriorAI(DistributedObjectAI.DistributedObjectAI):
 
     def exitFailed(self):
         return None
+
+    def chooseSingleCogSummon(self, toon, difficulty):
+        """Pick a single-Cog summon, preferring unowned ones and weighting higher tiers in higher PGs."""
+        from toontown.suit import SuitDNA
+        numSuits = len(SuitDNA.suitHeadTypes)
+        earned = list(toon.getCogSummonsEarned()) if toon and hasattr(toon, 'getCogSummonsEarned') else [0] * numSuits
+        candidates = [i for i in range(numSuits) if i < len(earned) and not (earned[i] & 1)]
+        if not candidates:
+            candidates = list(range(numSuits))
+        d = max(0, min(5, int(difficulty)))
+        targetTier = 1.0 + d * 1.05  # TTC ~1.0 -> DDL ~6.25
+        weights = []
+        for idx in candidates:
+            tier = idx % 8
+            dist = abs(tier - targetTier)
+            weights.append(max(1.0, 12.0 - dist * 2.1))
+        return random.choices(candidates, weights=weights, k=1)[0]
+
+    def chooseSmallUnite(self, difficulty):
+        """Award a small Cashbot Field Office Unite (strictly smaller than CFO tiers)."""
+        from toontown.chat import ResistanceChat
+        if difficulty <= 2:
+            pool = [
+                ResistanceChat.encodeId(ResistanceChat.RESISTANCE_TOONUP, 0),  # +10 Laff
+                ResistanceChat.encodeId(ResistanceChat.RESISTANCE_MONEY, 0),   # +100 Jellybeans
+            ]
+        else:
+            pool = [
+                ResistanceChat.encodeId(ResistanceChat.RESISTANCE_TOONUP, 0),  # +10 Laff
+                ResistanceChat.encodeId(ResistanceChat.RESISTANCE_TOONUP, 1),  # +20 Laff
+                ResistanceChat.encodeId(ResistanceChat.RESISTANCE_MONEY, 0),   # +100 Jellybeans
+                ResistanceChat.encodeId(ResistanceChat.RESISTANCE_MONEY, 1),   # +200 Jellybeans
+            ]
+        return random.choice(pool)
 
     def chooseSOSCard(self, difficulty):
         if difficulty < 0 or difficulty > 5:

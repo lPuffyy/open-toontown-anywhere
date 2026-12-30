@@ -622,7 +622,8 @@ class DistributedLawbotBossAI(DistributedBossCogAI.DistributedBossCogAI, FSM.FSM
         self.b_setState('Reward')
         BattleExperienceAI.assignRewards(self.involvedToons, self.toonSkillPtsGained, self.suitsKilled, ToontownGlobals.dept2cogHQ(self.dept), self.helpfulToons)
         preferredDept = random.randrange(len(SuitDNA.suitDepts))
-        typeWeights = ['single'] * 70 + ['building'] * 27 + ['invasion'] * 3
+        # Single-Cog summons moved to Lawbot Field Offices; CJ awards only building or invasion summons.
+        typeWeights = ['building'] * 90 + ['invasion'] * 10
         preferredSummonType = random.choice(typeWeights)
         for toonId in self.involvedToons:
             toon = self.air.doId2do.get(toonId)
@@ -641,9 +642,7 @@ class DistributedLawbotBossAI(DistributedBossCogAI.DistributedBossCogAI, FSM.FSM
         hasSummon = toon.hasParticularCogSummons(prefDeptIndex, cogLevel, prefSummonType)
         if hasSummon:
             self.notify.debug('trying to find another reward')
-            if not toon.hasParticularCogSummons(prefDeptIndex, cogLevel, 'single'):
-                summonType = 'single'
-            elif not toon.hasParticularCogSummons(prefDeptIndex, cogLevel, 'building'):
+            if not toon.hasParticularCogSummons(prefDeptIndex, cogLevel, 'building'):
                 summonType = 'building'
             elif not toon.hasParticularCogSummons(prefDeptIndex, cogLevel, 'invasion'):
                 summonType = 'invasion'
@@ -652,11 +651,6 @@ class DistributedLawbotBossAI(DistributedBossCogAI.DistributedBossCogAI, FSM.FSM
                 for curDeptIndex in range(len(SuitDNA.suitDepts)):
                     if not toon.hasParticularCogSummons(curDeptIndex, cogLevel, prefSummonType):
                         deptIndex = curDeptIndex
-                        foundOne = True
-                        break
-                    elif not toon.hasParticularCogSummons(curDeptIndex, cogLevel, 'single'):
-                        deptIndex = curDeptIndex
-                        summonType = 'single'
                         foundOne = True
                         break
                     elif not toon.hasParticularCogSummons(curDeptIndex, cogLevel, 'building'):
@@ -672,9 +666,8 @@ class DistributedLawbotBossAI(DistributedBossCogAI.DistributedBossCogAI, FSM.FSM
 
                 possibleCogLevel = list(range(SuitDNA.suitsPerDept))
                 possibleDeptIndex = list(range(len(SuitDNA.suitDepts)))
-                possibleSummonType = ['single', 'building', 'invasion']
-                typeWeights = [
-                 'single'] * 70 + ['building'] * 27 + ['invasion'] * 3
+                possibleSummonType = ['building', 'invasion']
+                typeWeights = ['building'] * 90 + ['invasion'] * 10
                 if not foundOne:
                     for i in range(5):
                         randomCogLevel = random.choice(possibleCogLevel)
