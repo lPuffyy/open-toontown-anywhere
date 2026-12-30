@@ -139,12 +139,13 @@ def getMoneyEffectValue(itemValue, holidayIds = None):
     return itemValue
 
 
-def _cleanupJellybeanGainPopup():
+def _cleanupJellybeanGainPopup(fromSequence = False):
     global _beanGainRoot, _beanGainJar, _beanGainLabel, _beanGainBonusLabel, _beanGainSeq
     global _beanGainDisplayed, _beanGainTotal
-    if _beanGainSeq is not None:
-        _beanGainSeq.pause()
-        _beanGainSeq = None
+    seq = _beanGainSeq
+    _beanGainSeq = None
+    if seq is not None and not fromSequence:
+        seq.pause()
     if _beanGainBonusLabel is not None:
         _beanGainBonusLabel.destroy()
         _beanGainBonusLabel = None
@@ -242,7 +243,7 @@ def showJellybeanGainPopup(amount, isDoubled = False):
     seq.append(Func(setCountColor, VBase4(0.95, 0.95, 0.0, 1.0)))
     seq.append(Wait(2.5))
     seq.append(LerpColorScaleInterval(_beanGainRoot, 0.5, VBase4(1, 1, 1, 0), startColorScale=VBase4(1, 1, 1, 1)))
-    seq.append(Func(_cleanupJellybeanGainPopup))
+    seq.append(Func(_cleanupJellybeanGainPopup, True))
     _beanGainSeq = seq
     _beanGainSeq.start()
 
@@ -260,7 +261,10 @@ def doEffect(textId, speakingToon, nearbyToons):
             isDoubled = itemValue > 0 and ToontownGlobals.isDoubleJellybeanHoliday(holidayIds)
             gained = getMoneyEffectValue(itemValue, holidayIds)
             if gained > 0:
-                showJellybeanGainPopup(gained, isDoubled=isDoubled)
+                try:
+                    showJellybeanGainPopup(gained, isDoubled=isDoubled)
+                except Exception:
+                    pass
         effect = BattleParticles.loadParticleFile('resistanceEffectBean.ptf')
         bean = loader.loadModel('phase_4/models/props/jellybean4.bam')
         bean = bean.find('**/jellybean')

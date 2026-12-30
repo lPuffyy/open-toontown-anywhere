@@ -956,12 +956,15 @@ class Suit(Avatar.Avatar):
             dropShadow.reparentTo(shadowJoint)
         return self.loseActor
 
-    def cleanupLoseActor(self):
-        self.notify.debug('cleanupLoseActor()')
+    def _clearCachedLoseActor(self):
         if self.loseActor != None:
             self.notify.debug('cleanupLoseActor() - got one')
             self.loseActor.cleanup()
         self.loseActor = None
+
+    def cleanupLoseActor(self):
+        self.notify.debug('cleanupLoseActor()')
+        self._clearCachedLoseActor()
         for actor in getattr(self, '_dedicatedLoseActors', ()):
             if actor is not None and actor is not self and not actor.isEmpty():
                 actor.detachNode()
@@ -981,7 +984,7 @@ class Suit(Avatar.Avatar):
 
     def makeSkeleton(self):
         if self.loseActor is not None:
-            self.cleanupLoseActor()
+            self._clearCachedLoseActor()
         model = 'phase_5/models/char/cog' + self.style.body.upper() + '_robot-zero'
         anims = self.generateAnimDict()
         anim = self.getCurrentAnim()
