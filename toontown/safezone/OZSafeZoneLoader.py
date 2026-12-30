@@ -145,7 +145,7 @@ class OZSafeZoneLoader(SafeZoneLoader):
             remoteAv.dropShadow.show()
 
     def setGeyserAnim(self, task = None):
-        if self.done:
+        if self.done or not getattr(self, 'geyserPlacer', None) or self.geyserPlacer.isEmpty():
             return
         maxSize = 0.4 * random.random() + 0.75
         time = 1.0
@@ -156,6 +156,8 @@ class OZSafeZoneLoader(SafeZoneLoader):
         avList.append(base.localAvatar)
         playSound = 0
         for av in avList:
+            if not av or av.isEmpty():
+                continue
             distance = self.geyserPlacer.getDistance(av)
             if distance < 7.0:
                 place = base.cr.playGame.getPlace()
@@ -182,7 +184,8 @@ class OZSafeZoneLoader(SafeZoneLoader):
                 av.dropShadow.hide()
                 playSound = 1
                 if av == base.localAvatar:
-                    base.cr.playGame.getPlace().setState('fishing')
+                    if place:
+                        place.setState('fishing')
                     base.localAvatar.setTeleportAvailable(0)
                     base.localAvatar.collisionsOff()
                     local = 1
@@ -278,6 +281,8 @@ class OZSafeZoneLoader(SafeZoneLoader):
         del self.birdSound
         SafeZoneLoader.unload(self)
         self.done = 1
+        taskMgr.remove('geyser Task')
+        taskMgr.remove('start geyser Task')
         self.collBase.removeNode()
         if self.geyserTrack:
             self.geyserTrack.finish()

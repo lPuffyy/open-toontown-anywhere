@@ -142,8 +142,10 @@ class Street(BattlePlace.BattlePlace):
         if visibilityFlag:
             self.visibilityOff()
         self.loader.geom.reparentTo(hidden)
-        self._telemLimiter.destroy()
-        del self._telemLimiter
+        if hasattr(self, '_telemLimiter'):
+            if self._telemLimiter:
+                self._telemLimiter.destroy()
+            del self._telemLimiter
 
         def __lightDecorationOff__():
             for light in self.halloweenLights:

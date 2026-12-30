@@ -30,11 +30,13 @@ class FriendsListManager:
         return
 
     def load(self):
-        base.cr.friendManager.setGameSpecificFunction(self.processQueuedRequests)
+        if base.cr.friendManager:
+            base.cr.friendManager.setGameSpecificFunction(self.processQueuedRequests)
         self.accept(OTPGlobals.AvatarNewFriendAddEvent, self.__friendAdded)
 
     def unload(self):
-        base.cr.friendManager.setGameSpecificFunction(None)
+        if base.cr.friendManager:
+            base.cr.friendManager.setGameSpecificFunction(None)
         self.exitFLM()
         if self.avatarPanel:
             del self.avatarPanel
@@ -147,7 +149,7 @@ class FriendsListManager:
          avName,
          inviterDna,
          context))
-        if base.cr.friendManager.getAvailable():
+        if base.cr.friendManager and base.cr.friendManager.getAvailable():
             self.processQueuedRequests()
 
     def processQueuedRequests(self):

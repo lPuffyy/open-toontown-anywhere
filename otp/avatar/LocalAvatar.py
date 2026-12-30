@@ -419,6 +419,9 @@ class LocalAvatar(DistributedAvatar.DistributedAvatar, DistributedSmoothNode.Dis
             return
         self.avatarControlsEnabled = 1
         self.setupAnimationEvents()
+        currentControls = getattr(self.controlManager, 'currentControls', None)
+        if currentControls is not None and not getattr(currentControls, 'collisionsActive', 1):
+            self.collisionsOn()
         self.controlManager.enable()
 
     def disableAvatarControls(self):

@@ -49,11 +49,13 @@ class SfxPlayer:
         or to listenerNode.
         """
         d = None
-        if not node.isEmpty():
-            if listenerNode and not listenerNode.isEmpty():
+        if node is not None and not node.isEmpty():
+            if listenerNode is not None and not listenerNode.isEmpty():
                 d = node.getDistance(listenerNode)
             else:
-                d = node.getDistance(base.cam)
+                cam = getattr(base, 'cam', None)
+                if cam is not None and not cam.isEmpty():
+                    d = node.getDistance(cam)
         if not cutoff:
             cutoff = self.cutoffDistance
         if d is None or d > cutoff:

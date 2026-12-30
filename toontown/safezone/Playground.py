@@ -252,12 +252,16 @@ class Playground(Place):
     def exit(self):
         self.ignoreAll()
         messenger.send('exitPlayground')
-        self._telemLimiter.destroy()
-        del self._telemLimiter
-        for node in self.tunnelOriginList:
-            node.removeNode()
+        if hasattr(self, '_telemLimiter'):
+            if self._telemLimiter:
+                self._telemLimiter.destroy()
+            del self._telemLimiter
+        if hasattr(self, 'tunnelOriginList'):
+            for node in self.tunnelOriginList:
+                if node and not node.isEmpty():
+                    node.removeNode()
 
-        del self.tunnelOriginList
+            del self.tunnelOriginList
         self.loader.geom.reparentTo(base.hidden)
 
         def __lightDecorationOff__():

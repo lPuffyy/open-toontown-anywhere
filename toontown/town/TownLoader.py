@@ -75,6 +75,10 @@ class TownLoader(StateData.StateData):
         del self.zoneDict
         if __astron__:
             del self.node2zone
+        for fadeTrack in list(self.fadeInDict.values()):
+            fadeTrack.pause()
+        for fadeTrack in list(self.fadeOutDict.values()):
+            fadeTrack.pause()
         del self.fadeInDict
         del self.fadeOutDict
         del self.nodeList
@@ -257,8 +261,8 @@ class TownLoader(StateData.StateData):
             if __astron__:
                 self.node2zone[groupNode] = zoneId
             fadeDuration = 0.5
-            self.fadeOutDict[groupNode] = Sequence(Func(groupNode.setTransparency, 1), LerpColorScaleInterval(groupNode, fadeDuration, a0, startColorScale=a1), Func(groupNode.clearColorScale), Func(groupNode.clearTransparency), Func(groupNode.stash), name='fadeZone-' + str(zoneId), autoPause=1)
-            self.fadeInDict[groupNode] = Sequence(Func(groupNode.unstash), Func(groupNode.setTransparency, 1), LerpColorScaleInterval(groupNode, fadeDuration, a1, startColorScale=a0), Func(groupNode.clearColorScale), Func(groupNode.clearTransparency), name='fadeZone-' + str(zoneId), autoPause=1)
+            self.fadeOutDict[groupNode] = Sequence(Func(self._safeSetTransparency, groupNode, 1), LerpColorScaleInterval(groupNode, fadeDuration, a0, startColorScale=a1), Func(self._safeClearColorScale, groupNode), Func(self._safeClearTransparency, groupNode), Func(self._safeStash, groupNode), name='fadeZone-' + str(zoneId), autoPause=1)
+            self.fadeInDict[groupNode] = Sequence(Func(self._safeUnstash, groupNode), Func(self._safeSetTransparency, groupNode, 1), LerpColorScaleInterval(groupNode, fadeDuration, a1, startColorScale=a0), Func(self._safeClearColorScale, groupNode), Func(self._safeClearTransparency, groupNode), name='fadeZone-' + str(zoneId), autoPause=1)
 
         for i in range(numVisGroups):
             groupFullName = dnaStore.getDNAVisGroupName(i)
@@ -276,6 +280,31 @@ class TownLoader(StateData.StateData):
         self.hood.dnaStore.resetDNAGroups()
         self.hood.dnaStore.resetDNAVisGroups()
         self.hood.dnaStore.resetDNAVisGroupsAI()
+
+    @staticmethod
+    def _safeSetTransparency(node, mode):
+        if node and not node.isEmpty():
+            node.setTransparency(mode)
+
+    @staticmethod
+    def _safeClearColorScale(node):
+        if node and not node.isEmpty():
+            node.clearColorScale()
+
+    @staticmethod
+    def _safeClearTransparency(node):
+        if node and not node.isEmpty():
+            node.clearTransparency()
+
+    @staticmethod
+    def _safeStash(node):
+        if node and not node.isEmpty() and not node.isSingleton():
+            node.stash()
+
+    @staticmethod
+    def _safeUnstash(node):
+        if node and not node.isEmpty() and not node.isSingleton():
+            node.unstash()
 
     def renameFloorPolys(self, nodeList):
         for i in nodeList:

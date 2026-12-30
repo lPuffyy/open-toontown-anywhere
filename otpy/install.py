@@ -56,4 +56,48 @@ def install():
     except Exception:
         pass
 
+    # Stock Panda3D's SfxPlayer calls node.getNetAudioVolume() whenever node is not None,
+    # which aborts with AssertionError: _error_type == ET_ok on removed/notFound NodePaths.
+    try:
+        from direct.showbase import SfxPlayer as _SfxPlayer
+        _cls = _SfxPlayer.SfxPlayer
+        if not getattr(_cls, "_ot_sfx_safe", False):
+            def _getLocalizedVolume(self, node, listenerNode=None, cutoff=None):
+                d = None
+                if node is not None and not node.isEmpty():
+                    if listenerNode is not None and not listenerNode.isEmpty():
+                        d = node.getDistance(listenerNode)
+                    else:
+                        cam = getattr(base, "cam", None)
+                        if cam is not None and not cam.isEmpty():
+                            d = node.getDistance(cam)
+                if not cutoff:
+                    cutoff = self.cutoffDistance
+                if d is None or d > cutoff:
+                    volume = 0
+                elif _cls.UseInverseSquare:
+                    sd = d * self.distanceScale
+                    volume = min(1, 1 / (sd * sd or 1))
+                else:
+                    volume = 1 - (d / (cutoff or 1))
+                return volume
+
+            def _setFinalVolume(self, sfx, node, volume, listenerNode, cutoff=None):
+                if node or (volume is not None):
+                    if node and not node.isEmpty():
+                        finalVolume = self.getLocalizedVolume(node, listenerNode, cutoff)
+                    else:
+                        finalVolume = 1
+                    if volume is not None:
+                        finalVolume *= volume
+                    if node is not None and not node.isEmpty():
+                        finalVolume *= node.getNetAudioVolume()
+                    sfx.setVolume(finalVolume)
+
+            _cls.getLocalizedVolume = _getLocalizedVolume
+            _cls.setFinalVolume = _setFinalVolume
+            _cls._ot_sfx_safe = True
+    except Exception:
+        pass
+
     _installed = True

@@ -14,6 +14,9 @@ class BattlePlace(Place.Place):
         Toon.loadBattleAnims()
 
     def setState(self, state, battleEvent = None):
+        if not hasattr(self, 'fsm') or self.fsm is None:
+            self.notify.warning("setState('%s') ignored: place has no fsm." % state)
+            return
         if battleEvent:
             if not self.fsm.request(state, [battleEvent]):
                 self.notify.warning("fsm.request('%s') returned 0 (zone id %s, avatar pos %s)." % (state, self.zoneId, base.localAvatar.getPos(render)))
@@ -64,7 +67,9 @@ class BattlePlace(Place.Place):
         base.localAvatar.b_setAnimState('FallDown', callback=self.handleFallDownDone, extraArgs=extraArgs)
 
     def handleFallDownDone(self):
-        base.cr.playGame.getPlace().setState('walk')
+        place = base.cr.playGame.getPlace()
+        if place:
+            place.setState('walk')
 
     def exitFallDown(self):
         base.localAvatar.laffMeter.stop()
@@ -75,7 +80,9 @@ class BattlePlace(Place.Place):
         taskMgr.doMethodLater(2.0, self.handleSquishDone, base.localAvatar.uniqueName('finishSquishTask'))
 
     def handleSquishDone(self, extraArgs = []):
-        base.cr.playGame.getPlace().setState('walk')
+        place = base.cr.playGame.getPlace()
+        if place:
+            place.setState('walk')
 
     def exitSquished(self):
         taskMgr.remove(base.localAvatar.uniqueName('finishSquishTask'))
