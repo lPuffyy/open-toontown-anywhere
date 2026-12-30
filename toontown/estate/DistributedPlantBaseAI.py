@@ -21,6 +21,9 @@ class DistributedPlantBaseAI(DistributedLawnDecorAI.DistributedLawnDecorAI):
         self.seedlingModel = GardenGlobals.PlantAttributes[typeIndex]['seedlingModel']
         self.establishedModel = GardenGlobals.PlantAttributes[typeIndex]['establishedModel']
         self.fullGrownModel = GardenGlobals.PlantAttributes[typeIndex]['fullGrownModel']
+        self._waterTimeoutTaskName = None
+        self._wateringExitEvent = None
+        self.skillUp = 0
         
     def setTypeIndex(self, typeIndex):
         self.typeIndex = typeIndex
@@ -58,6 +61,31 @@ class DistributedPlantBaseAI(DistributedLawnDecorAI.DistributedLawnDecorAI):
     def getGrowthLevel(self):
         return self.growthLevel
 
+    def delete(self):
+        self._clearWateringState()
+        DistributedLawnDecorAI.DistributedLawnDecorAI.delete(self)
+
+    def _clearWateringState(self):
+        if getattr(self, '_waterTimeoutTaskName', None):
+            taskMgr.remove(self._waterTimeoutTaskName)
+            self._waterTimeoutTaskName = None
+        if getattr(self, '_wateringExitEvent', None):
+            self.ignore(self._wateringExitEvent)
+            self._wateringExitEvent = None
+
+    def _handleWateringAvatarExit(self, avId):
+        self._clearWateringState()
+        if self.interactingToonId == avId or getattr(self, 'lastMovieAvId', None) == avId:
+            self.skillUp = 0
+            self.setMovie(GardenGlobals.MOVIE_CLEAR, avId)
+
+    def _handleWaterTimeout(self, avId, task=None):
+        self._clearWateringState()
+        if self.interactingToonId == avId or (getattr(self, 'lastMovie', None) == GardenGlobals.MOVIE_WATER and getattr(self, 'lastMovieAvId', None) == avId):
+            self.skillUp = 0
+            self.setMovie(GardenGlobals.MOVIE_CLEAR, avId)
+        return None
+
     def waterPlant(self):
         senderId = self.air.getAvatarIdFromSender()
         toon = simbase.air.doId2do.get(senderId)
@@ -68,16 +96,15 @@ class DistributedPlantBaseAI(DistributedLawnDecorAI.DistributedLawnDecorAI):
         if not self.requestInteractingToon(senderId):
             self.sendInteractionDenied(senderId)
             return
-            
 
         waterPower = GardenGlobals.getWateringCanPower(toon.wateringCan, toon.wateringCanSkill)
-        
+
         self.skillUp = 0
         curLevel = self.getWaterLevel()
         if curLevel < self.maxWaterLevel:
             self.skillUp = 1
-            
-        level = curLevel + waterPower
+
+        level = int(curLevel + waterPower)
         if level > self.maxWaterLevel:
             level = self.maxWaterLevel
         if level < 1:
@@ -86,6 +113,11 @@ class DistributedPlantBaseAI(DistributedLawnDecorAI.DistributedLawnDecorAI):
         # [CUSTOM - anywhere]: instant growth when garden-instant-growth is enabled
         if simbase.config.GetBool('garden-instant-growth', False):
             self._applyInstantGrowth()
+        self._clearWateringState()
+        self._wateringExitEvent = self.air.getAvatarExitEvent(senderId)
+        self.acceptOnce(self._wateringExitEvent, self._handleWateringAvatarExit, [senderId])
+        self._waterTimeoutTaskName = self.uniqueName('water-timeout')
+        taskMgr.doMethodLater(12.0, self._handleWaterTimeout, self._waterTimeoutTaskName, extraArgs=[senderId])
         self.setMovie(GardenGlobals.MOVIE_WATER, senderId)
 
     def _applyInstantGrowth(self):
@@ -101,7 +133,16 @@ class DistributedPlantBaseAI(DistributedLawnDecorAI.DistributedLawnDecorAI):
         # delay sending the toon skillup until after the water movie is finished
         senderId = self.air.getAvatarIdFromSender()
         toon = simbase.air.doId2do.get(senderId)
+        isActiveWaterer = (senderId == self.interactingToonId or senderId == getattr(self, 'lastMovieAvId', None))
+        if not isActiveWaterer:
+            # Late done after timeout/clear: still free the avatar without touching another toon's active movie
+            if toon:
+                toon.b_setWateringCanSkill(toon.wateringCanSkill)
+            return
+        self._clearWateringState()
         if not toon:
+            self.skillUp = 0
+            self.setMovie(GardenGlobals.MOVIE_CLEAR, senderId)
             return
         if hasattr(self, 'skillUp') and self.skillUp:
             #print ("!!!watering skill up!!!!!!!!")
@@ -109,10 +150,11 @@ class DistributedPlantBaseAI(DistributedLawnDecorAI.DistributedLawnDecorAI):
         else:
             # this non-update is used to free the avatar
             toon.b_setWateringCanSkill(toon.wateringCanSkill)
+        self.skillUp = 0
 
         #Just to be safe clear the movie, fixes an infinite loop teleport bug
         self.notify.debug('waterPlantDone: clearing the movie')
-        self.setMovie(GardenGlobals.MOVIE_CLEAR, senderId)            
+        self.setMovie(GardenGlobals.MOVIE_CLEAR, senderId)
 
     def doEpoch(self, numEpochs):
         growthLevel = self.getGrowthLevel()

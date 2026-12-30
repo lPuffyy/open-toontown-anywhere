@@ -388,7 +388,8 @@ class ShardPage(ShtikerPage.ShtikerPage):
         self.detailPop['text'] = TTLocalizer.ShardPagePopulation % pop
         self.__clearCogHead()
         if invading:
-            plural = TTLocalizer.SkeletonP if skeleton else SuitBattleGlobals.SuitAttributes[invasion]['pluralname']
+            cogPlural = SuitBattleGlobals.SuitAttributes[invasion]['pluralname']
+            plural = ('%s %s' % (TTLocalizer.Skeleton, cogPlural)) if skeleton else cogPlural
             self.invasionText['text'] = TTLocalizer.ShardPageInvasion % plural
             self.__startInvasionTimer()
             try:

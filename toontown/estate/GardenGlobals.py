@@ -43,7 +43,7 @@ def getWateringCanPower(wateringCan, wateringCanSkill):
             wateringCanSkill = skill - 1
         if curWateringCan == wateringCan:
             skillPtPerBox = skill / curBoxes
-            numBoxes += 1 + int(wateringCanSkill) / int(skillPtPerBox)
+            numBoxes += 1 + int(wateringCanSkill) // int(skillPtPerBox)
         else:
             numBoxes += curBoxes
 

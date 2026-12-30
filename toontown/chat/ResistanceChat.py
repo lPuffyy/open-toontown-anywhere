@@ -2,11 +2,20 @@ from direct.interval.IntervalGlobal import *
 from panda3d.core import *
 from toontown.toonbase import TTLocalizer
 from toontown.toonbase import ToontownBattleGlobals
+from toontown.toonbase import ToontownGlobals
 from toontown.battle import BattleParticles
 from direct.particles import Particles
 import random
 TTBG = ToontownBattleGlobals
 TTL = TTLocalizer
+_beanJarImages = None
+_beanGainRoot = None
+_beanGainJar = None
+_beanGainLabel = None
+_beanGainBonusLabel = None
+_beanGainSeq = None
+_beanGainDisplayed = 0
+_beanGainTotal = 0
 EFFECT_RADIUS = 30
 RESISTANCE_TOONUP = 0
 RESISTANCE_RESTOCK = 1
@@ -124,6 +133,121 @@ def getRandomId():
     return encodeId(menuIndex, itemIndex)
 
 
+def getMoneyEffectValue(itemValue, holidayIds = None):
+    if itemValue > 0 and ToontownGlobals.isDoubleJellybeanHoliday(holidayIds):
+        return itemValue * 2
+    return itemValue
+
+
+def _cleanupJellybeanGainPopup(fromSequence = False):
+    global _beanGainRoot, _beanGainJar, _beanGainLabel, _beanGainBonusLabel, _beanGainSeq
+    global _beanGainDisplayed, _beanGainTotal
+    seq = _beanGainSeq
+    _beanGainSeq = None
+    if seq is not None and not fromSequence:
+        seq.pause()
+    if _beanGainBonusLabel is not None:
+        _beanGainBonusLabel.destroy()
+        _beanGainBonusLabel = None
+    if _beanGainLabel is not None:
+        _beanGainLabel.destroy()
+        _beanGainLabel = None
+    if _beanGainJar is not None:
+        _beanGainJar.destroy()
+        _beanGainJar = None
+    if _beanGainRoot is not None:
+        _beanGainRoot.destroy()
+        _beanGainRoot = None
+    _beanGainDisplayed = 0
+    _beanGainTotal = 0
+
+
+def showJellybeanGainPopup(amount, isDoubled = False):
+    global _beanJarImages, _beanGainRoot, _beanGainJar, _beanGainLabel, _beanGainBonusLabel
+    global _beanGainSeq, _beanGainDisplayed, _beanGainTotal
+    if amount <= 0:
+        return
+    from direct.gui.DirectFrame import DirectFrame
+    from direct.gui.DirectLabel import DirectLabel
+
+    isActive = _beanGainRoot is not None and not _beanGainRoot.isEmpty()
+    if isActive:
+        if _beanGainSeq is not None:
+            _beanGainSeq.pause()
+            _beanGainSeq = None
+        startVal = _beanGainDisplayed
+        _beanGainTotal += amount
+        _beanGainRoot.setColorScale(VBase4(1, 1, 1, 1))
+        if _beanGainBonusLabel is not None:
+            if isDoubled:
+                _beanGainBonusLabel.show()
+    else:
+        _cleanupJellybeanGainPopup()
+        if _beanJarImages is None:
+            _beanJarImages = loader.loadModel('phase_4/models/props/tot_jar')
+        jarImage = _beanJarImages.find('**/tot_jar') if _beanJarImages else None
+        if jarImage is not None and jarImage.isEmpty():
+            jarImage = None
+        _beanGainRoot = DirectFrame(
+            parent=aspect2d,
+            relief=None,
+            scale=0.5,
+            pos=(0.0, 0.0, 0.62),
+        )
+        _beanGainRoot.setColorScale(VBase4(1, 1, 1, 0))
+        _beanGainJar = DirectFrame(
+            parent=_beanGainRoot,
+            relief=None,
+            image=jarImage,
+        )
+        _beanGainLabel = DirectLabel(
+            parent=_beanGainJar,
+            relief=None,
+            text='+0',
+            text_pos=(0.02, -0.2),
+            text_scale=0.22,
+            text_fg=(0.95, 0.0, 0.0, 1.0),
+            text_shadow=(0.0, 0.0, 0.0, 1.0),
+            text_font=ToontownGlobals.getSignFont(),
+        )
+        _beanGainBonusLabel = DirectLabel(
+            parent=_beanGainJar,
+            relief=None,
+            text='2x',
+            text_pos=(0.28, 0.25),
+            text_scale=0.2,
+            text_fg=(1.0, 0.95, 0.15, 1.0),
+            text_shadow=(0.0, 0.0, 0.0, 1.0),
+            text_font=ToontownGlobals.getSignFont(),
+        )
+        if not isDoubled:
+            _beanGainBonusLabel.hide()
+        startVal = 0
+        _beanGainTotal = amount
+
+    def countUp(t, startVal, endVal):
+        global _beanGainDisplayed
+        _beanGainDisplayed = int(startVal + t * (endVal - startVal) + 0.5)
+        if _beanGainLabel is not None:
+            _beanGainLabel['text'] = '+%d' % _beanGainDisplayed
+
+    def setCountColor(color):
+        if _beanGainLabel is not None:
+            _beanGainLabel['text_fg'] = color
+
+    seq = Sequence()
+    if not isActive:
+        seq.append(LerpColorScaleInterval(_beanGainRoot, 0.3, VBase4(1, 1, 1, 1), startColorScale=VBase4(1, 1, 1, 0)))
+    seq.append(Func(setCountColor, VBase4(0.95, 0.0, 0.0, 1.0)))
+    seq.append(LerpFunc(countUp, duration=1.0, extraArgs=[startVal, _beanGainTotal]))
+    seq.append(Func(setCountColor, VBase4(0.95, 0.95, 0.0, 1.0)))
+    seq.append(Wait(2.5))
+    seq.append(LerpColorScaleInterval(_beanGainRoot, 0.5, VBase4(1, 1, 1, 0), startColorScale=VBase4(1, 1, 1, 1)))
+    seq.append(Func(_cleanupJellybeanGainPopup, True))
+    _beanGainSeq = seq
+    _beanGainSeq.start()
+
+
 def doEffect(textId, speakingToon, nearbyToons):
     menuIndex, itemIndex = decodeId(textId)
     itemValue = getItemValue(textId)
@@ -131,6 +255,16 @@ def doEffect(textId, speakingToon, nearbyToons):
         effect = BattleParticles.loadParticleFile('resistanceEffectSparkle.ptf')
         fadeColor = VBase4(1, 0.5, 1, 1)
     elif menuIndex == RESISTANCE_MONEY:
+        if hasattr(base, 'localAvatar') and base.localAvatar and base.localAvatar.doId in nearbyToons:
+            newsMgr = getattr(getattr(base, 'cr', None), 'newsManager', None)
+            holidayIds = newsMgr.getHolidayIdList() if newsMgr else ()
+            isDoubled = itemValue > 0 and ToontownGlobals.isDoubleJellybeanHoliday(holidayIds)
+            gained = getMoneyEffectValue(itemValue, holidayIds)
+            if gained > 0:
+                try:
+                    showJellybeanGainPopup(gained, isDoubled=isDoubled)
+                except Exception:
+                    pass
         effect = BattleParticles.loadParticleFile('resistanceEffectBean.ptf')
         bean = loader.loadModel('phase_4/models/props/jellybean4.bam')
         bean = bean.find('**/jellybean')

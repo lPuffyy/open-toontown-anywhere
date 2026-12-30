@@ -103,7 +103,8 @@ class InventoryBase(DirectObject.DirectObject):
                     if self.totalProps + amount <= self.toon.getMaxCarry() or level > LAST_REGULAR_GAG_LEVEL:
                         if not (unpaid and Levels[track][level] > UnpaidMaxSkills[track]):
                             self.inventory[track][level] += amount
-                            self.totalProps += amount
+                            if level <= LAST_REGULAR_GAG_LEVEL:
+                                self.totalProps += amount
                             return self.inventory[track][level]
                         else:
                             return -3

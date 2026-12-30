@@ -114,6 +114,9 @@ class BattleCalculatorAI:
                 return (0, 0)
         elif atkTrack == PETSOS:
             return self.__calculatePetTrickSuccess(attack)
+        if attack[TOON_TRACK_COL] == NPCSOS:
+            attack[TOON_ACCBONUS_COL] = 0
+            return (1, 100)
         tgtDef = 0
         numLured = 0
         if atkTrack != HEAL:

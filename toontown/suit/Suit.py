@@ -902,46 +902,74 @@ class Suit(Avatar.Avatar):
         self.healthCondition = 0
         return
 
+    def createLoseActor(self, isSkeleton = None):
+        if ConfigVariableBool('want-new-cogs', 0).value:
+            if self.find('**/body'):
+                return self
+        if isSkeleton is None:
+            isSkeleton = self.isSkeleton
+        isSkeleton = bool(isSkeleton)
+        filePrefix, phase = TutorialModelDict[self.style.body]
+        loseAnim = 'phase_' + str(phase) + filePrefix + 'lose'
+        if not isSkeleton:
+            loseModel = 'phase_' + str(phase) + filePrefix + 'lose-mod'
+            loseActor = Actor.Actor(loseModel, {'lose': loseAnim})
+            loseNeck = loseActor.find('**/joint_head')
+            for part in self.headParts:
+                part.instanceTo(loseNeck)
+
+            if self.isWaiter:
+                self.makeWaiter(loseActor)
+            else:
+                self.setSuitClothes(loseActor)
+        else:
+            loseModel = 'phase_5/models/char/cog' + self.style.body.upper() + '_robot-lose-mod'
+            loseActor = Actor.Actor(loseModel, {'lose': loseAnim})
+            self.generateCorporateTie(loseActor)
+        loseActor.setScale(self.scale)
+        loseActor.setPos(self.getPos())
+        loseActor.setHpr(self.getHpr())
+        shadowJoint = loseActor.find('**/joint_shadow')
+        dropShadow = loader.loadModel('phase_3/models/props/drop_shadow')
+        dropShadow.setScale(0.45)
+        dropShadow.setColor(0.0, 0.0, 0.0, 0.5)
+        dropShadow.reparentTo(shadowJoint)
+        if not hasattr(self, '_dedicatedLoseActors'):
+            self._dedicatedLoseActors = []
+        self._dedicatedLoseActors.append(loseActor)
+        return loseActor
+
     def getLoseActor(self):
         if ConfigVariableBool('want-new-cogs', 0).value:
             if self.find('**/body'):
                 return self
         if self.loseActor == None:
-            if not self.isSkeleton:
-                filePrefix, phase = TutorialModelDict[self.style.body]
-                loseModel = 'phase_' + str(phase) + filePrefix + 'lose-mod'
-                loseAnim = 'phase_' + str(phase) + filePrefix + 'lose'
-                self.loseActor = Actor.Actor(loseModel, {'lose': loseAnim})
-                loseNeck = self.loseActor.find('**/joint_head')
-                for part in self.headParts:
-                    part.instanceTo(loseNeck)
-
-                if self.isWaiter:
-                    self.makeWaiter(self.loseActor)
-                else:
-                    self.setSuitClothes(self.loseActor)
-            else:
-                loseModel = 'phase_5/models/char/cog' + self.style.body.upper() + '_robot-lose-mod'
-                filePrefix, phase = TutorialModelDict[self.style.body]
-                loseAnim = 'phase_' + str(phase) + filePrefix + 'lose'
-                self.loseActor = Actor.Actor(loseModel, {'lose': loseAnim})
-                self.generateCorporateTie(self.loseActor)
-        self.loseActor.setScale(self.scale)
-        self.loseActor.setPos(self.getPos())
-        self.loseActor.setHpr(self.getHpr())
-        shadowJoint = self.loseActor.find('**/joint_shadow')
-        dropShadow = loader.loadModel('phase_3/models/props/drop_shadow')
-        dropShadow.setScale(0.45)
-        dropShadow.setColor(0.0, 0.0, 0.0, 0.5)
-        dropShadow.reparentTo(shadowJoint)
+            self.loseActor = self.createLoseActor()
+        else:
+            self.loseActor.setScale(self.scale)
+            self.loseActor.setPos(self.getPos())
+            self.loseActor.setHpr(self.getHpr())
+            shadowJoint = self.loseActor.find('**/joint_shadow')
+            dropShadow = loader.loadModel('phase_3/models/props/drop_shadow')
+            dropShadow.setScale(0.45)
+            dropShadow.setColor(0.0, 0.0, 0.0, 0.5)
+            dropShadow.reparentTo(shadowJoint)
         return self.loseActor
 
-    def cleanupLoseActor(self):
-        self.notify.debug('cleanupLoseActor()')
+    def _clearCachedLoseActor(self):
         if self.loseActor != None:
             self.notify.debug('cleanupLoseActor() - got one')
             self.loseActor.cleanup()
         self.loseActor = None
+
+    def cleanupLoseActor(self):
+        self.notify.debug('cleanupLoseActor()')
+        self._clearCachedLoseActor()
+        for actor in getattr(self, '_dedicatedLoseActors', ()):
+            if actor is not None and actor is not self and not actor.isEmpty():
+                actor.detachNode()
+                actor.cleanup()
+        self._dedicatedLoseActors = []
         return
 
     def setCogLevelDisplayName(self, level):
@@ -955,6 +983,8 @@ class Suit(Avatar.Avatar):
         self.nametag.setDisplayName(display, cog_level_line=separate)
 
     def makeSkeleton(self):
+        if self.loseActor is not None:
+            self._clearCachedLoseActor()
         model = 'phase_5/models/char/cog' + self.style.body.upper() + '_robot-zero'
         anims = self.generateAnimDict()
         anim = self.getCurrentAnim()

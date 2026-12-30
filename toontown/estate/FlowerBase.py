@@ -1,5 +1,7 @@
+import builtins
 from . import GardenGlobals
 from toontown.toonbase import TTLocalizer
+from toontown.toonbase import ToontownGlobals
 from direct.directnotify import DirectNotifyGlobal
 
 class FlowerBase:
@@ -29,7 +31,19 @@ class FlowerBase:
         return (self.species, self.variety)
 
     def getValue(self):
-        return GardenGlobals.PlantAttributes[self.species]['varieties'][self.variety][2]
+        value = GardenGlobals.PlantAttributes[self.species]['varieties'][self.variety][2] * 2
+        holidayIds = None
+        clientBase = getattr(builtins, 'base', None)
+        if clientBase is not None and getattr(clientBase, 'cr', None) and getattr(clientBase.cr, 'newsManager', None):
+            holidayIds = clientBase.cr.newsManager.getHolidayIdList()
+        else:
+            aiBase = getattr(builtins, 'simbase', None)
+            holidayMgr = getattr(getattr(aiBase, 'air', None), 'holidayManager', None) if aiBase is not None else None
+            if holidayMgr is not None:
+                holidayIds = getattr(holidayMgr, 'currentHolidays', None)
+        if ToontownGlobals.isDoubleJellybeanHoliday(holidayIds):
+            value *= 2
+        return value
 
     def getSpeciesName(self):
         return TTLocalizer.FlowerSpeciesNames[self.species]
