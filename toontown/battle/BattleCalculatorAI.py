@@ -723,7 +723,10 @@ class BattleCalculatorAI:
             trk = attack[TOON_TRACK_COL]
             lvl = attack[TOON_LVL_COL]
             id = attack[TOON_ID_COL]
-        if trk != -1 and trk != NPCSOS and trk != PETSOS and lvl != -1 and id != -1:
+        if 0 <= trk < NUM_GAG_TRACKS and lvl != -1 and id != -1:
+            toon = self.battle.getToon(id)
+            if toon is None or not toon.hasTrackAccess(trk):
+                return
             expList = self.toonSkillPtsGained.get(id, None)
             if expList == None:
                 expList = [0,
