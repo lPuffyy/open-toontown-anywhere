@@ -19,7 +19,7 @@ import math, time, random
 
 class DistributedSuitPlannerAI(DistributedObjectAI.DistributedObjectAI, SuitPlannerBase.SuitPlannerBase):
     CogdoPopFactor = config.GetFloat('cogdo-pop-factor', 1.5)
-    CogdoRatio = min(1.0, max(0.0, config.GetFloat('cogdo-ratio', 0.2)))
+    CogdoRatio = min(1.0, max(0.0, config.GetFloat('cogdo-ratio', 0.25)))
     MinimumOfOne = config.GetBool('minimum-of-one-building', 0)
     SuitHoodInfo = [
      [
@@ -48,7 +48,7 @@ class DistributedSuitPlannerAI(DistributedObjectAI.DistributedObjectAI, SuitPlan
     SUIT_BUILDING_TIMEOUT = [
      None, None, None, None, None, None, 108, 90, 72, 54, 36, 18, 9, 4.5, 1.5, 0.75]
     # The original game held 27% of all buildings (with Field Offices) for thousands of toons; a small town can't win that many back.
-    TOTAL_SUIT_BUILDING_PCT = config.GetFloat('cog-building-pct', 15.0)
+    TOTAL_SUIT_BUILDING_PCT = config.GetFloat('cog-building-pct', 18.0)
     STREET_MAX_PCT = config.GetFloat('cog-building-street-max-pct', 40.0)
     TRIM_EVERY = config.GetFloat('cog-building-trim-minutes', 40.0) * 60.0
     BUILDING_HEIGHT_DISTRIBUTION = [
@@ -729,10 +729,10 @@ class DistributedSuitPlannerAI(DistributedObjectAI.DistributedObjectAI, SuitPlan
         building.suitTakeOver(suitTrack, difficulty, buildingHeight)
 
     def chooseCogdoTrack(self):
-        raw = config.GetString('cogdo-tracks', 's,l')
-        allowed = [t.strip() for t in raw.split(',') if t.strip() in ('s', 'l')]
+        raw = config.GetString('cogdo-tracks', 's,l,m')
+        allowed = [t.strip() for t in raw.split(',') if t.strip() in ('s', 'l', 'm')]
         if not allowed:
-            allowed = ['s', 'l']
+            allowed = ['s', 'l', 'm']
         return random.choice(allowed)
 
     def cogdoTakeOver(self, blockNumber, suitTrack, difficulty, buildingHeight):
