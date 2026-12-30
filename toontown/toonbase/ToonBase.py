@@ -41,7 +41,7 @@ class ToonBase(OTPBase.OTPBase):
             loadPrcFileData('toonBase Settings Sound Active', 'audio-sfx-active %s' % sfx)
             loadPrcFileData('toonBase Settings Toon Chat Sounds', 'toon-chat-sounds %s' % toonChatSounds)
         OTPBase.OTPBase.__init__(self)
-        if not self.isMainWindowOpen():
+        if not self.isMainWindowOpen() or self.camera is None or self.camLens is None:
             try:
                 launcher.setPandaErrorCode(7)
             except:
