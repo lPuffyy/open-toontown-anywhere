@@ -153,6 +153,10 @@ class NPCMoviePlayer(DirectObject.DirectObject):
         self.privateVarDict[varName] = var
 
     def cleanup(self):
+        picker = getattr(self, 'starterPicker', None)
+        if picker is not None:
+            picker.destroy()
+            self.starterPicker = None
         if self.currentTrack:
             self.currentTrack.pause()
             self.currentTrack = None
@@ -201,6 +205,10 @@ class NPCMoviePlayer(DirectObject.DirectObject):
         lines = lineDict.get(self.scriptId)
         if lines is None:
             notify.error('No movie defined for scriptId: %s' % self.scriptId)
+        if self.scriptId == 'quest_assign_101':
+            handout = next(i for i, line in enumerate(lines) if line == ['SET_INVENTORY', 4, 0, 0])
+            laff_intro = next(i for i in range(handout, len(lines)) if lines[i] == ['OBSCURE_LAFFMETER', 0])
+            lines = lines[:handout] + [['CHOOSE_STARTER_GAGS']] + lines[laff_intro:]
         chapterList = []
         timeoutList = []
         for line in lines:
@@ -342,6 +350,12 @@ class NPCMoviePlayer(DirectObject.DirectObject):
                     iList.append(self.parseObscureBook(line))
                 elif command == 'OBSCURE_CHAT':
                     iList.append(self.parseObscureChat(line))
+                elif command == 'CHOOSE_STARTER_GAGS':
+                    nextEvent = self.uniqueId + '-starterGagsChosen'
+                    iList.append(Func(self.showStarterPicker, nextEvent))
+                    self.closePreviousChapter(iList)
+                    chapterList = []
+                    self.currentEvent = nextEvent
                 elif command == 'ADD_INVENTORY':
                     iList.append(self.parseAddInventory(line))
                 elif command == 'SET_INVENTORY':
@@ -785,6 +799,17 @@ class NPCMoviePlayer(DirectObject.DirectObject):
     def parseObscureLaffMeter(self, line):
         token, val = line
         return Func(self.toon.laffMeter.obscure, val)
+
+    def showStarterPicker(self, nextEvent):
+        from toontown.quest.StarterGagPicker import StarterGagPicker
+
+        def confirm(tracks):
+            self.toon.sendUpdate('chooseStartingTracks', [tracks])
+            self.starterPicker.destroy()
+            self.starterPicker = None
+            self.playNextChapter(nextEvent)
+
+        self.starterPicker = StarterGagPicker(confirm)
 
     def parseAddInventory(self, line):
         token, track, level, number = line

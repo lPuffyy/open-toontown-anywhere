@@ -2074,6 +2074,26 @@ class DistributedToonAI(DistributedPlayerAI.DistributedPlayerAI, DistributedSmoo
         self.b_setCheesyEffect(ToontownGlobals.CENormal, 0, 0)
         return Task.cont
 
+    def chooseStartingTracks(self, chosen):
+        tutorial = self.air.tutorialManager
+        if (self.air.getAvatarIdFromSender() != self.doId or self.getTutorialAck()
+                or self.doId not in tutorial.playerDict
+                or getattr(self, 'starterChoiceMadeThisSession', False)):
+            return
+        count = ToontownBattleGlobals.NUM_GAG_TRACKS
+        if len(chosen) != 2 or len(set(chosen)) != 2 or any(not 0 <= track < count for track in chosen):
+            return
+        self.starterChoiceMadeThisSession = True
+        self.b_setTrackAccess([int(track in chosen) for track in range(count)])
+        self.inventory.zeroInv()
+        for track in chosen:
+            self.inventory.addItem(track, 0)
+            if (ToontownBattleGlobals.HEAL_TRACK in chosen and track in
+                    (ToontownBattleGlobals.THROW_TRACK, ToontownBattleGlobals.SQUIRT_TRACK,
+                     ToontownBattleGlobals.SOUND_TRACK)):
+                self.inventory.addItem(track, 0)
+        self.d_setInventory(self.inventory.makeNetString())
+
     def b_setTrackAccess(self, trackArray):
         self.setTrackAccess(trackArray)
         self.d_setTrackAccess(trackArray)

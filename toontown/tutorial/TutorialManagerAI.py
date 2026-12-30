@@ -6,7 +6,6 @@ from direct.directnotify import DirectNotifyGlobal
 from toontown.building import TutorialBuildingAI
 from toontown.building import TutorialHQBuildingAI
 from . import SuitPlannerTutorialAI
-from toontown.toonbase import ToontownBattleGlobals
 from toontown.toon import NPCToons
 from toontown.ai import BlackCatHolidayMgrAI
 from toontown.ai import DistributedBlackCatMgrAI
@@ -80,7 +79,7 @@ class TutorialManagerAI(DistributedObjectAI.DistributedObjectAI):
         av = self.air.doId2do.get(avId)
         # Clear out the avatar's quests, hp, inventory, and everything else in case
         # he made it half way through the tutorial last time.
-        if av:
+        if av and not getattr(av, 'starterChoiceMadeThisSession', False):
             # No quests
             av.b_setQuests([])
             av.b_setQuestHistory([])
@@ -91,11 +90,9 @@ class TutorialManagerAI(DistributedObjectAI.DistributedObjectAI):
             av.b_setHp(15)
             # No exp
             av.experience.zeroOutExp()
-            av.d_setExperience(av.experience.makeNetString())
-            # One cupcake and one squirting flower
+            av.b_setExperience(av.experience.makeNetString())
+            # The starter picker supplies the first gags after confirmation.
             av.inventory.zeroInv()
-            av.inventory.addItem(ToontownBattleGlobals.THROW_TRACK, 0)
-            av.inventory.addItem(ToontownBattleGlobals.SQUIRT_TRACK, 0)
             av.d_setInventory(av.inventory.makeNetString())
             # No cogs defeated
             av.b_setCogStatus([1] * 32)
