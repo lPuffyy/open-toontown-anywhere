@@ -52,10 +52,17 @@ class DistributedPlantBase(DistributedLawnDecor.DistributedLawnDecor):
         self.notify.debug('disable')
         self._clearWaterStartTimeout()
         if self._wateringLocal:
-            self.sendUpdate('waterPlantDone')
+            if getattr(self, 'cr', None) and self.isGenerated():
+                try:
+                    self.sendUpdate('waterPlantDone')
+                except Exception:
+                    pass
             self._wateringLocal = False
-            if hasattr(base, 'localAvatar') and base.localAvatar and base.localAvatar.inGardenAction == self:
-                base.localAvatar.handleEndPlantInteraction(self)
+            if hasattr(base, 'localAvatar') and base.localAvatar:
+                base.localAvatar.unsetCameraPosForPetInteraction()
+                base.localAvatar.enableSmartCameraViews()
+                if base.localAvatar.inGardenAction == self:
+                    base.localAvatar.handleEndPlantInteraction(self)
         self._stopWaterTracks()
         DistributedLawnDecor.DistributedLawnDecor.disable(self)
 
@@ -252,8 +259,8 @@ class DistributedPlantBase(DistributedLawnDecor.DistributedLawnDecor):
             track.append(Func(self.sendUpdate, 'waterPlantDone'))
             track.append(Func(self.finishInteraction))
         track.append(Func(self._cleanupWaterTrackEntry, avId))
-        track.start()
         self.waterTrackDict[avId] = track
+        track.start()
 
     def generateWaterTrack(self, toon):
         sound = loader.loadSfx('phase_5/audio/sfx/firehose_spray.ogg')

@@ -174,6 +174,9 @@ def _cleanupDedicatedLoseActor(suit, deathSuit):
     deathSuit.detachNode()
     if deathSuit is suit:
         return
+    dedicated = getattr(suit, '_dedicatedLoseActors', None)
+    if dedicated is not None and deathSuit in dedicated:
+        dedicated.remove(deathSuit)
     if getattr(suit, 'loseActor', None) is deathSuit:
         suit.loseActor = None
     deathSuit.cleanup()

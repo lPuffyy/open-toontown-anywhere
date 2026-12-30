@@ -903,6 +903,9 @@ class Suit(Avatar.Avatar):
         return
 
     def createLoseActor(self, isSkeleton = None):
+        if ConfigVariableBool('want-new-cogs', 0).value:
+            if self.find('**/body'):
+                return self
         if isSkeleton is None:
             isSkeleton = self.isSkeleton
         isSkeleton = bool(isSkeleton)
@@ -931,6 +934,9 @@ class Suit(Avatar.Avatar):
         dropShadow.setScale(0.45)
         dropShadow.setColor(0.0, 0.0, 0.0, 0.5)
         dropShadow.reparentTo(shadowJoint)
+        if not hasattr(self, '_dedicatedLoseActors'):
+            self._dedicatedLoseActors = []
+        self._dedicatedLoseActors.append(loseActor)
         return loseActor
 
     def getLoseActor(self):
@@ -956,6 +962,11 @@ class Suit(Avatar.Avatar):
             self.notify.debug('cleanupLoseActor() - got one')
             self.loseActor.cleanup()
         self.loseActor = None
+        for actor in getattr(self, '_dedicatedLoseActors', ()):
+            if actor is not None and actor is not self and not actor.isEmpty():
+                actor.detachNode()
+                actor.cleanup()
+        self._dedicatedLoseActors = []
         return
 
     def setCogLevelDisplayName(self, level):
