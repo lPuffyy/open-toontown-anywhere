@@ -26,7 +26,7 @@ class DistributedCashbotBossAI(DistributedBossCogAI.DistributedBossCogAI, FSM.FS
         self.grabbingTreasures = {}
         self.recycledTreasures = []
         self.healAmount = 0
-        self.rewardId = ResistanceChat.getRandomId()
+        self.rewardId = self._getRandomCFORewardId()
         self.rewardedToons = []
         self.scene = NodePath('scene')
         self.reparentTo(self.scene)
@@ -49,6 +49,19 @@ class DistributedCashbotBossAI(DistributedBossCogAI.DistributedBossCogAI, FSM.FS
 
     def getHoodId(self):
         return ToontownGlobals.CashbotHQ
+
+    def _getRandomCFORewardId(self):
+        # Exclude the small Unite rewards moved to Cashbot Field Offices (+10/+20 Laff, +100/+200 Jellybeans).
+        excluded = {
+            ResistanceChat.RESISTANCE_TOONUP: {0, 1},
+            ResistanceChat.RESISTANCE_MONEY: {0, 1},
+        }
+        menuIndex = random.choice(ResistanceChat.resistanceMenu)
+        blocked = excluded.get(menuIndex, set())
+        items = [i for i in ResistanceChat.getItems(menuIndex) if i not in blocked]
+        if not items:
+            items = ResistanceChat.getItems(menuIndex)
+        return ResistanceChat.encodeId(menuIndex, random.choice(items))
 
     def formatReward(self):
         return str(self.rewardId)

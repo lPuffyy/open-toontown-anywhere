@@ -1626,6 +1626,8 @@ dclass DistributedCogdoInterior : DistributedObject {
   setCurrentFloor(int8 = 0) required broadcast ram;
   setShopOwnerNpcId(uint32) required broadcast ram;
   setSOSNpcId(uint32) required broadcast ram;
+  setUniteAwarded(int16 = -1) required broadcast ram;
+  setSummonAwarded(int16 = -1) required broadcast ram;
   setFOType(int8) required broadcast ram;
   setToons(uint32[], uint16) broadcast ram;
   setSuits(uint32[], uint32[], uint16[]) broadcast ram;

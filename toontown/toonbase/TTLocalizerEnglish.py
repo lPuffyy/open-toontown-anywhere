@@ -9437,6 +9437,8 @@ CogdoElevatorRewardLaff = 'Great job, Toons!\nYou get a Toon-Up from the jokes y
 CogdoExecutiveSuiteTitle = 'Executive Suite'
 CogdoExecutiveSuiteIntroMessage = "Oh no, they've got the shop keeper!\nDefeat the Cogs and free the captive."
 CogdoExecutiveSuiteToonThankYou = 'Thanks for the rescue!\nIf you need help in a fight, use this SOS card to call my friend %s.'
+CogdoExecutiveSuiteCashbotThankYou = 'Thanks for the rescue!\nTake this Resistance Unite phrase: %s!'
+CogdoExecutiveSuiteLawbotThankYou = 'Thanks for the rescue!\nTake this Cog Summon so you can call a %s anytime!'
 CogdoExecutiveSuiteToonBye = 'Bye!'
 SillySurgeTerms = {1: 'Amusing Ascent!',
  2: 'Silly Surge!',
