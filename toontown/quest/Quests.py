@@ -1704,8 +1704,9 @@ class TrackChoiceQuest(Quest):
         self.checkTrackChoice(self.quest[0])
         self.checkTrackChoice(self.quest[1])
 
-    def getChoices(self):
-        return (self.quest[0], self.quest[1])
+    def getChoices(self, av):
+        return [track for track in range(ToontownBattleGlobals.NUM_GAG_TRACKS)
+                if not av.hasTrackAccess(track)]
 
     def getCompletionStatus(self, av, questDesc, npc = None):
         questId, fromNpcId, toNpcId, rewardId, toonProgress = questDesc
@@ -1721,21 +1722,13 @@ class TrackChoiceQuest(Quest):
             return NotChosenString
 
     def getObjectiveStrings(self):
-        trackA, trackB = self.getChoices()
-        trackAName = ToontownBattleGlobals.Tracks[trackA].capitalize()
-        trackBName = ToontownBattleGlobals.Tracks[trackB].capitalize()
-        return [trackAName, trackBName]
+        return ['Choose a gag track']
 
     def getString(self):
-        return TTLocalizer.QuestsTrackChoiceQuestString % {'trackA': self.getObjectiveStrings()[0],
-         'trackB': self.getObjectiveStrings()[1]}
+        return 'Choose a new gag track to train.'
 
     def getSCStrings(self, toNpcId, progress):
-        trackA, trackB = self.getChoices()
-        trackAName = ToontownBattleGlobals.Tracks[trackA].capitalize()
-        trackBName = ToontownBattleGlobals.Tracks[trackB].capitalize()
-        return [TTLocalizer.QuestsTrackChoiceQuestSCString % {'trackA': trackAName,
-          'trackB': trackBName}, TTLocalizer.QuestsTrackChoiceQuestMaybeSCString % trackAName, TTLocalizer.QuestsTrackChoiceQuestMaybeSCString % trackBName] + getVisitSCStrings(toNpcId)
+        return [self.getString()] + getVisitSCStrings(toNpcId)
 
     def getHeadlineString(self):
         return TTLocalizer.QuestsTrackChoiceQuestHeadline
@@ -17675,6 +17668,17 @@ QuestDict = {
          NA,
          TTLocalizer.QuestDialogDict[12032])}
 
+GagDeliveryAlternatives = {
+    2906: (22906, ToontownGlobals.DockHarbor, 8),
+    3210: (23210, ToontownGlobals.GardenGrove, 10),
+    4208: (24208, ToontownGlobals.MelodyMeadow, 12),
+}
+for _original, (_alternative, _hood, _count) in GagDeliveryAlternatives.items():
+    _tier, _start, _objective, _from, _to, _reward, _next, _dialog = QuestDict[_original]
+    QuestDict[_alternative] = (_tier, _start, (CogQuest, _hood, _count, Any),
+                               _from, _to, _reward, _next, DefaultDialog)
+
+
 Tier2QuestsDict = {}
 for questId, questDesc in list(QuestDict.items()):
     if questDesc[QuestDictStartIndex] == Start:
@@ -17789,6 +17793,17 @@ def getAvatarRewardId(av, questId):
     return None
 
 
+def canDeliverGag(questId, av):
+    track, level = getQuest(questId).getGagType()
+    return av.hasTrackAccess(track) and av.experience.getExpLevel(track) >= level
+
+
+def getAvailableQuestStep(questId, av):
+    if questId in GagDeliveryAlternatives and not canDeliverGag(questId, av):
+        return GagDeliveryAlternatives[questId][0]
+    return questId
+
+
 def getNextQuest(id, currentNpc, av):
     nextQuest = QuestDict[id][QuestDictNextQuestIndex]
     if nextQuest == NA:
@@ -17797,9 +17812,10 @@ def getNextQuest(id, currentNpc, av):
         nextReward = QuestDict[nextQuest[0]][QuestDictRewardIndex]
         nextNextQuest, nextNextToNpcId = getNextQuest(nextQuest[0], currentNpc, av)
         if nextReward == 400 and nextNextQuest == NA:
-            nextQuest = chooseTrackChoiceQuest(av.getRewardTier(), av)
+            nextQuest = nextQuest[0]
         else:
             nextQuest = random.choice(nextQuest)
+    nextQuest = getAvailableQuestStep(nextQuest, av)
     if not getQuestClass(nextQuest).filterFunc(av):
         return getNextQuest(nextQuest, currentNpc, av)
     nextToNpcId = getQuestToNpcId(nextQuest)
@@ -17849,6 +17865,9 @@ def filterQuests(entireQuestPool, currentNpc, av):
                 notify.debug('filterQuests: Removed %s because of filterFunc' % questId)
             validQuestPool[questId] = 0
             continue
+        if getQuestClass(questId) == DeliverGagQuest and not canDeliverGag(questId, av):
+            validQuestPool[questId] = 0
+            continue
         for quest in currentQuests:
             fromNpcId = quest[1]
             toNpcId = quest[2]
@@ -17864,79 +17883,13 @@ def filterQuests(entireQuestPool, currentNpc, av):
     return finalQuestPool
 
 
-def chooseTrackChoiceQuest(tier, av, fixed = 0):
-
-    def fixAndCallAgain():
-        if not fixed and av.fixTrackAccess():
-            notify.info('av %s trackAccess fixed: %s' % (av.getDoId(), trackAccess))
-            return chooseTrackChoiceQuest(tier, av, fixed=1)
-        else:
-            return None
-        return None
-
-    bestQuest = None
-    trackAccess = av.getTrackAccess()
-    if tier == MM_TIER:
-        if trackAccess[ToontownBattleGlobals.HEAL_TRACK] == 1:
-            bestQuest = 4002
-        elif trackAccess[ToontownBattleGlobals.SOUND_TRACK] == 1:
-            bestQuest = 4001
-        else:
-            notify.warning('av %s has bogus trackAccess: %s' % (av.getDoId(), trackAccess))
-            return fixAndCallAgain()
-    elif tier == BR_TIER:
-        if trackAccess[ToontownBattleGlobals.TRAP_TRACK] == 1:
-            if trackAccess[ToontownBattleGlobals.SOUND_TRACK] == 1:
-                if trackAccess[ToontownBattleGlobals.DROP_TRACK] == 1:
-                    bestQuest = 5004
-                elif trackAccess[ToontownBattleGlobals.LURE_TRACK] == 1:
-                    bestQuest = 5003
-                else:
-                    notify.warning('av %s has bogus trackAccess: %s' % (av.getDoId(), trackAccess))
-                    return fixAndCallAgain()
-            elif trackAccess[ToontownBattleGlobals.HEAL_TRACK] == 1:
-                if trackAccess[ToontownBattleGlobals.DROP_TRACK] == 1:
-                    bestQuest = 5002
-                elif trackAccess[ToontownBattleGlobals.LURE_TRACK] == 1:
-                    bestQuest = 5001
-                else:
-                    notify.warning('av %s has bogus trackAccess: %s' % (av.getDoId(), trackAccess))
-                    return fixAndCallAgain()
-        elif trackAccess[ToontownBattleGlobals.SOUND_TRACK] == 0:
-            bestQuest = 5005
-        elif trackAccess[ToontownBattleGlobals.HEAL_TRACK] == 0:
-            bestQuest = 5006
-        elif trackAccess[ToontownBattleGlobals.DROP_TRACK] == 0:
-            bestQuest = 5007
-        elif trackAccess[ToontownBattleGlobals.LURE_TRACK] == 0:
-            bestQuest = 5008
-        else:
-            notify.warning('av %s has bogus trackAccess: %s' % (av.getDoId(), trackAccess))
-            return fixAndCallAgain()
-    else:
-        if notify.getDebug():
-            notify.debug('questPool for reward 400 had no dynamic choice, tier: %s' % tier)
-        bestQuest = seededRandomChoice(Tier2Reward2QuestsDict[tier][400])
-    if notify.getDebug():
-        notify.debug('chooseTrackChoiceQuest: avId: %s trackAccess: %s tier: %s bestQuest: %s' % (av.getDoId(),
-         trackAccess,
-         tier,
-         bestQuest))
-    return bestQuest
-
-
 def chooseMatchingQuest(tier, validQuestPool, rewardId, npc, av):
     questsMatchingReward = Tier2Reward2QuestsDict[tier].get(rewardId, [])
     if notify.getDebug():
         notify.debug('questsMatchingReward: %s tier: %s = %s' % (rewardId, tier, questsMatchingReward))
-    if rewardId == 400 and QuestDict[questsMatchingReward[0]][QuestDictNextQuestIndex] == NA:
-        bestQuest = chooseTrackChoiceQuest(tier, av)
-        if notify.getDebug():
-            notify.debug('single part track choice quest: %s tier: %s avId: %s trackAccess: %s bestQuest: %s' % (rewardId,
-             tier,
-             av.getDoId(),
-             av.getTrackAccess(),
-             bestQuest))
+    if rewardId == 400:
+        regionalChoices = PythonUtil.intersection(questsMatchingReward, validQuestPool)
+        return seededRandomChoice(regionalChoices) if regionalChoices else None
     else:
         validQuestsMatchingReward = PythonUtil.intersection(questsMatchingReward, validQuestPool)
         if notify.getDebug():
@@ -18097,6 +18050,8 @@ def getFinishToonTaskSCStrings(npcId):
 
 
 def chooseQuestDialog(id, status):
+    if status == QUEST and getQuestClass(id) == TrackChoiceQuest:
+        return getQuest(id).getString()
     questDialog = getQuestDialog(id).get(status)
     if questDialog == None:
         if status == QUEST:
@@ -19217,6 +19172,11 @@ RewardDict = {100: (MaxHpReward, 1),
  4214: (CogSuitPartReward, 'c', CogDisguiseGlobals.rightArmUpper),
  4215: (CogSuitPartReward, 'c', CogDisguiseGlobals.rightArmLower),
  4216: (CogSuitPartReward, 'c', CogDisguiseGlobals.rightArmHand)}
+
+for _track in (ToontownBattleGlobals.THROW_TRACK, ToontownBattleGlobals.SQUIRT_TRACK):
+    for _frame in range(1, 16):
+        RewardDict[1000 + _track * 100 + _frame] = (TrackProgressReward, _track, _frame)
+
 
 def getNumTiers():
     return len(RequiredRewardTrackDict) - 1

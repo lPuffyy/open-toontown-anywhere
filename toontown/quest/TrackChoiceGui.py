@@ -41,7 +41,7 @@ class TrackPoster(DirectFrame):
 class TrackChoiceGui(DirectFrame):
 
     def __init__(self, tracks, timeout):
-        DirectFrame.__init__(self, relief=None, geom=DGG.getDefaultDialogGeom(), geom_color=Vec4(0.8, 0.6, 0.4, 1), geom_scale=(1.5, 1, 0.9), geom_hpr=(0, 0, -90), pos=(-0.85, 0, 0))
+        DirectFrame.__init__(self, relief=None, geom=DGG.getDefaultDialogGeom(), geom_color=Vec4(0.8, 0.6, 0.4, 1), geom_scale=(1.6, 1, 1.43), pos=(0, 0, 0))
         self.initialiseoptions(TrackChoiceGui)
         guiButton = loader.loadModel('phase_3/models/gui/quit_button')
         self.cancelButton = DirectButton(parent=self, relief=None, image=(guiButton.find('**/QuitBtn_UP'), guiButton.find('**/QuitBtn_DN'), guiButton.find('**/QuitBtn_RLVR')), image_scale=(0.7, 1, 1), text=TTLocalizer.TrackChoiceGuiCancel, pos=(0.15, 0, -0.625), text_scale=0.06, text_pos=(0, -0.02), command=self.chooseTrack, extraArgs=[-1])
@@ -52,13 +52,15 @@ class TrackChoiceGui(DirectFrame):
         self.timer.setPos(-0.2, 0, -0.6)
         self.timer.countdown(timeout, self.timeout)
         self.trackChoicePosters = []
-        for trackId in tracks:
+        for index, trackId in enumerate(tracks):
             tp = TrackPoster(trackId, self.chooseTrack)
             tp.reparentTo(self)
+            row, col = divmod(index, 2)
+            rowSize = min(2, len(tracks) - row * 2)
+            tp.setScale(0.61)
+            tp.setPos((col - (rowSize - 1) / 2) * 0.55, 0, 0.43 - 0.36 * row)
             self.trackChoicePosters.append(tp)
 
-        self.trackChoicePosters[0].setPos(0, 0, -0.2)
-        self.trackChoicePosters[1].setPos(0, 0, 0.4)
         return
 
     def chooseTrack(self, trackId):
@@ -66,4 +68,8 @@ class TrackChoiceGui(DirectFrame):
         messenger.send('chooseTrack', [trackId])
 
     def timeout(self):
-        messenger.send('chooseTrack', [-1])
+        self.chooseTrack(-1)
+
+    def destroy(self):
+        self.timer.stop()
+        DirectFrame.destroy(self)
