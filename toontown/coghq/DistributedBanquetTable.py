@@ -1076,7 +1076,17 @@ class DistributedBanquetTable(DistributedObject.DistributedObject, FSM.FSM, Banq
     def __allowDetect(self, task):
         if self.fadeTrack:
             self.fadeTrack.finish()
-        self.fadeTrack = Sequence(self.tableGroup.colorScaleInterval(0.2, VBase4(1, 1, 1, 1)), Func(self.tableGroup.clearColorScale), Func(self.tableGroup.clearTransparency))
+        model = self.tableGroup
+
+        def _safeClearColorScale():
+            if model and not model.isEmpty():
+                model.clearColorScale()
+
+        def _safeClearTransparency():
+            if model and not model.isEmpty():
+                model.clearTransparency()
+
+        self.fadeTrack = Sequence(model.colorScaleInterval(0.2, VBase4(1, 1, 1, 1)), Func(_safeClearColorScale), Func(_safeClearTransparency))
         self.fadeTrack.start()
         self.allowLocalRequestControl = True
 

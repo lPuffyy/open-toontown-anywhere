@@ -400,7 +400,8 @@ class DistributedSellbotBoss(DistributedBossCog.DistributedBossCog, FSM.FSM):
         if instruct == 1:
             self.cagedToon.nametag3d.setScale(2)
         elif instruct == 2:
-            self.cagedToon.setChatAbsolute(TTLocalizer.CagedToonDrop[cageIndex], CFSpeech)
+            if 0 <= cageIndex < len(TTLocalizer.CagedToonDrop):
+                self.cagedToon.setChatAbsolute(TTLocalizer.CagedToonDrop[cageIndex], CFSpeech)
         elif instruct == 3:
             self.cagedToon.nametag3d.setScale(1)
         elif instruct == 4:
@@ -409,25 +410,26 @@ class DistributedSellbotBoss(DistributedBossCog.DistributedBossCog, FSM.FSM):
     def makeEndOfBattleMovie(self, hasLocalToon):
         name = self.uniqueName('CageDrop')
         seq = Sequence(name=name)
-        seq.append(Func(self.cage.setPos, self.cagePos[self.cageIndex]))
+        cageIndex = max(0, min(self.cageIndex, len(self.cagePos) - 2))
+        seq.append(Func(self.cage.setPos, self.cagePos[cageIndex]))
         if hasLocalToon:
             seq += [Func(camera.reparentTo, render),
              Func(camera.setPosHpr, self.cage, 0, -50, 0, 0, 0, 0),
              Func(localAvatar.setCameraFov, ToontownGlobals.CogHQCameraFov),
              Func(self.hide)]
         seq += [Wait(0.5),
-         Parallel(self.cage.posInterval(1, self.cagePos[self.cageIndex + 1], blendType='easeInOut'), SoundInterval(self.cageLowerSfx, duration=1)),
-         Func(self.cagedToonMovieFunction, 1, self.cageIndex),
-         Func(self.cagedToonMovieFunction, 2, self.cageIndex),
+         Parallel(self.cage.posInterval(1, self.cagePos[cageIndex + 1], blendType='easeInOut'), SoundInterval(self.cageLowerSfx, duration=1)),
+         Func(self.cagedToonMovieFunction, 1, cageIndex),
+         Func(self.cagedToonMovieFunction, 2, cageIndex),
          Wait(3),
-         Func(self.cagedToonMovieFunction, 3, self.cageIndex),
-         Func(self.cagedToonMovieFunction, 4, self.cageIndex)]
+         Func(self.cagedToonMovieFunction, 3, cageIndex),
+         Func(self.cagedToonMovieFunction, 4, cageIndex)]
         if hasLocalToon:
             seq += [Func(self.show),
              Func(camera.reparentTo, localAvatar),
              Func(camera.setPos, localAvatar.cameraPositions[0][0]),
              Func(camera.setHpr, 0, 0, 0)]
-        self.cageIndex += 1
+        self.cageIndex = min(cageIndex + 1, len(self.cagePos) - 1)
         return seq
 
     def __makeBossDamageMovie(self):
@@ -516,7 +518,7 @@ class DistributedSellbotBoss(DistributedBossCog.DistributedBossCog, FSM.FSM):
         return
 
     def setCageIndex(self, cageIndex):
-        self.cageIndex = cageIndex
+        self.cageIndex = max(0, min(cageIndex, len(self.cagePos) - 1))
         self.cage.setPos(self.cagePos[self.cageIndex])
         if self.cageIndex >= 4:
             self.__placeCageShadow()

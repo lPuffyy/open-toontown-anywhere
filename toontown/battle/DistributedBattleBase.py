@@ -723,10 +723,12 @@ class DistributedBattleBase(DistributedNode, BattleBase):
     def delayDeleteMembers(self):
         membersKeep = []
         for t in self.toons:
-            membersKeep.append(DelayDelete(t, 'delayDeleteMembers'))
+            if t is not None and not t.isDisabled():
+                membersKeep.append(DelayDelete(t, 'delayDeleteMembers'))
 
         for s in self.suits:
-            membersKeep.append(DelayDelete(s, 'delayDeleteMembers'))
+            if s is not None and not s.isDisabled():
+                membersKeep.append(DelayDelete(s, 'delayDeleteMembers'))
 
         self._removeMembersKeep()
         self.membersKeep = membersKeep

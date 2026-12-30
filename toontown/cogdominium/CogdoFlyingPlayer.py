@@ -106,8 +106,8 @@ class CogdoFlyingPlayer(FSM):
         self.removeBubbleLerp = LerpScaleInterval(self.redTapeRing, scaleBounceTime, scale * bouncePercent, startScale=scale, blendType='easeInOut')
         self.removeBubbleSeq = Sequence(Func(self.pulseBubbleSeq.clearToInitial), Func(self.updateLerpStartScale, self.removeBubbleLerp, self.redTapeRing), self.removeBubbleLerp, LerpScaleInterval(self.redTapeRing, scaleTime, 0.0, startScale=scale * bouncePercent, blendType='easeInOut'), Func(self.redTapeRing.hide), name='%s.removeBubbleSeq-%s' % (self.__class__.__name__, self.toon.doId))
         self.redTapeRing.setScale(0.0)
-        self.deathInterval = Sequence(Parallel(LerpHprInterval(self.toon, 1.0, Vec3(720, 0, 0)), LerpFunctionInterval(self.toon.setScale, fromData=1.0, toData=0.1, duration=1.0)), Func(self.toon.stash), name='%s.deathInterval-%s' % (self.__class__.__name__, self.toon.doId))
-        self.spawnInterval = Sequence(Func(self.toon.stash), Func(self.resetToon), Wait(1.0), Func(self.toon.setAnimState, 'TeleportIn'), Func(self.toon.unstash), name='%s.spawnInterval-%s' % (self.__class__.__name__, self.toon.doId))
+        self.deathInterval = Sequence(Parallel(LerpHprInterval(self.toon, 1.0, Vec3(720, 0, 0)), LerpFunctionInterval(self.toon.setScale, fromData=1.0, toData=0.1, duration=1.0)), Func(self._safeStashToon), name='%s.deathInterval-%s' % (self.__class__.__name__, self.toon.doId))
+        self.spawnInterval = Sequence(Func(self._safeStashToon), Func(self.resetToon), Wait(1.0), Func(self.toon.setAnimState, 'TeleportIn'), Func(self._safeUnstashToon), name='%s.spawnInterval-%s' % (self.__class__.__name__, self.toon.doId))
         singleBlinkTime = Globals.Gameplay.InvulSingleBlinkTime
         blinkTime = Globals.Gameplay.InvulBlinkTime
         invulBuffTime = Globals.Gameplay.InvulBuffTime
@@ -292,13 +292,21 @@ class CogdoFlyingPlayer(FSM):
     def disable(self):
         pass
 
+    def _safeStashToon(self):
+        if self.toon and not self.toon.isEmpty() and not self.toon.isSingleton():
+            self.toon.stash()
+
+    def _safeUnstashToon(self):
+        if self.toon and not self.toon.isEmpty() and not self.toon.isSingleton():
+            self.toon.unstash()
+
     def unload(self):
         self.ignoreAll()
         if self.toon and not self.toon.isEmpty():
             self.toon.showName()
             self.toon.setForceJumpIdle(False)
             self.toon.setScale(1.0)
-            self.toon.unstash()
+            self._safeUnstashToon()
         self.backpackTextureCard.removeNode()
         del self.backpackTextureCard
         self.refuelSeq.clearToInitial()

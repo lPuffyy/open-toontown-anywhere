@@ -884,7 +884,17 @@ class DistributedCashbotBossCrane(DistributedObject.DistributedObject, FSM.FSM):
     def __allowDetect(self, task):
         if self.fadeTrack:
             self.fadeTrack.finish()
-        self.fadeTrack = Sequence(self.controlModel.colorScaleInterval(0.2, VBase4(1, 1, 1, 1)), Func(self.controlModel.clearColorScale), Func(self.controlModel.clearTransparency))
+        model = self.controlModel
+
+        def _safeClearColorScale():
+            if model and not model.isEmpty():
+                model.clearColorScale()
+
+        def _safeClearTransparency():
+            if model and not model.isEmpty():
+                model.clearTransparency()
+
+        self.fadeTrack = Sequence(model.colorScaleInterval(0.2, VBase4(1, 1, 1, 1)), Func(_safeClearColorScale), Func(_safeClearTransparency))
         self.fadeTrack.start()
         self.trigger.unstash()
         self.accept(self.triggerEvent, self.__hitTrigger)

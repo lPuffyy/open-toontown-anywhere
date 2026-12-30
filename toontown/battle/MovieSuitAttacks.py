@@ -1036,11 +1036,23 @@ def doRubOut(attack):
     torsoTrack = getPartTrack(torsoEffect, partDelay + 1.1, 0.5, [torsoEffect, toon, 0])
     legsTrack = getPartTrack(legsEffect, partDelay + 2.2, 0.5, [legsEffect, toon, 0])
 
+    def _safeSetTransparency(np, mode):
+        if np and not np.isEmpty():
+            np.setTransparency(mode)
+
+    def _safeClearColorScale(np):
+        if np and not np.isEmpty():
+            np.clearColorScale()
+
+    def _safeClearTransparency(np):
+        if np and not np.isEmpty():
+            np.clearTransparency()
+
     def hideParts(parts):
         track = Parallel()
         for partNum in range(0, parts.getNumPaths()):
             nextPart = parts.getPath(partNum)
-            track.append(Func(nextPart.setTransparency, 1))
+            track.append(Func(_safeSetTransparency, nextPart, 1))
             track.append(LerpFunctionInterval(nextPart.setAlphaScale, fromData=1, toData=0, duration=0.2))
 
         return track
@@ -1049,8 +1061,8 @@ def doRubOut(attack):
         track = Parallel()
         for partNum in range(0, parts.getNumPaths()):
             nextPart = parts.getPath(partNum)
-            track.append(Func(nextPart.clearColorScale))
-            track.append(Func(nextPart.clearTransparency))
+            track.append(Func(_safeClearColorScale, nextPart))
+            track.append(Func(_safeClearTransparency, nextPart))
 
         return track
 

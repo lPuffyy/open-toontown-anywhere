@@ -2362,6 +2362,16 @@ class Toon(Avatar.Avatar, ToonHead):
         track = Sequence(Parallel(LerpHprInterval(node, lerpTime, Vec3(0.0, 0.0, 0.0), blendType='easeInOut'), LerpScaleInterval(node, lerpTime, scale, blendType='easeInOut')), Func(self.resetHeight))
         return track
 
+    @staticmethod
+    def _safeSetTransparency(node, mode):
+        if node and not node.isEmpty():
+            node.setTransparency(mode)
+
+    @staticmethod
+    def _safeClearTransparency(node):
+        if node and not node.isEmpty():
+            node.clearTransparency()
+
     def doToonColorScale(self, scale, lerpTime, keepDefault = 0):
         if keepDefault:
             self.defaultColorScale = scale
@@ -2370,19 +2380,19 @@ class Toon(Avatar.Avatar, ToonHead):
         node = self.getGeomNode()
         caps = self.getPieces(('torso', 'torso-bot-cap'))
         track = Sequence()
-        track.append(Func(node.setTransparency, 1))
+        track.append(Func(self._safeSetTransparency, node, 1))
         if scale[3] != 1:
             for cap in caps:
                 track.append(HideInterval(cap))
 
         track.append(LerpColorScaleInterval(node, lerpTime, scale, blendType='easeInOut'))
         if scale[3] == 1:
-            track.append(Func(node.clearTransparency))
+            track.append(Func(self._safeClearTransparency, node))
             for cap in caps:
                 track.append(ShowInterval(cap))
 
         elif scale[3] == 0:
-            track.append(Func(node.clearTransparency))
+            track.append(Func(self._safeClearTransparency, node))
         return track
 
     def __doPumpkinHeadSwitch(self, lerpTime, toPumpkin):
@@ -2657,7 +2667,7 @@ class Toon(Avatar.Avatar, ToonHead):
         node = self.getGeomNode()
         caps = self.getPieces(('torso', 'torso-bot-cap'))
         track = Sequence()
-        track.append(Func(node.setTransparency, 1))
+        track.append(Func(self._safeSetTransparency, node, 1))
         track.append(ShowInterval(node))
         if scale[3] != 1:
             for cap in caps:
@@ -2665,12 +2675,12 @@ class Toon(Avatar.Avatar, ToonHead):
 
         track.append(LerpColorScaleInterval(node, lerpTime, scale, blendType='easeInOut'))
         if scale[3] == 1:
-            track.append(Func(node.clearTransparency))
+            track.append(Func(self._safeClearTransparency, node))
             for cap in caps:
                 track.append(ShowInterval(cap))
 
         elif scale[3] == 0:
-            track.append(Func(node.clearTransparency))
+            track.append(Func(self._safeClearTransparency, node))
             track.append(HideInterval(node))
         return track
 
@@ -2701,7 +2711,7 @@ class Toon(Avatar.Avatar, ToonHead):
         node = self.getGeomNode()
         pieces = self.getPieces(('torso', ('arms', 'neck')), ('legs', ('legs', 'feet')), ('head', '+GeomNode'))
         track = Sequence()
-        track.append(Func(node.setTransparency, 1))
+        track.append(Func(self._safeSetTransparency, node, 1))
         for piece in pieces:
             if piece.getName()[:7] == 'muzzle-' and piece.getName()[-8:] != '-neutral':
                 continue
@@ -2715,9 +2725,9 @@ class Toon(Avatar.Avatar, ToonHead):
 
         track.append(p1)
         if scale[3] == 1:
-            track.append(Func(node.clearTransparency))
+            track.append(Func(self._safeClearTransparency, node))
         elif scale[3] == 0:
-            track.append(Func(node.clearTransparency))
+            track.append(Func(self._safeClearTransparency, node))
             for piece in pieces:
                 if piece.getName()[:7] == 'muzzle-' and piece.getName()[-8:] != '-neutral':
                     continue

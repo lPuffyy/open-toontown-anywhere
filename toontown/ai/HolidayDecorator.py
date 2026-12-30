@@ -63,7 +63,15 @@ class HolidayDecorator:
                 transform = loader.holidayPropTransforms.get(index, TransformState.makeIdentity())
                 newNP.setTransform(NodePath(), transform)
                 newNP.setTag('transformIndex', repr(index))
-            s = Sequence(Wait(wait), np.colorScaleInterval(tFadeOut, Vec4(1, 1, 1, 0), startColorScale=Vec4(1, 1, 1, 1), blendType='easeInOut'), Func(np.detachNode), Func(np.clearTransparency), newNP.colorScaleInterval(tFadeOut, Vec4(1, 1, 1, 1), startColorScale=Vec4(1, 1, 1, 0), blendType='easeInOut'), Func(newNP.clearTransparency), Func(newNP.clearColorScale))
+            def _safeClearTransparency(node):
+                if node and not node.isEmpty():
+                    node.clearTransparency()
+
+            def _safeClearColorScale(node):
+                if node and not node.isEmpty():
+                    node.clearColorScale()
+
+            s = Sequence(Wait(wait), np.colorScaleInterval(tFadeOut, Vec4(1, 1, 1, 0), startColorScale=Vec4(1, 1, 1, 1), blendType='easeInOut'), Func(np.detachNode), Func(_safeClearTransparency, np), newNP.colorScaleInterval(tFadeOut, Vec4(1, 1, 1, 1), startColorScale=Vec4(1, 1, 1, 0), blendType='easeInOut'), Func(_safeClearTransparency, newNP), Func(_safeClearColorScale, newNP))
             p.append(s)
 
         return p

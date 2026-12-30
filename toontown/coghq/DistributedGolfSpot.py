@@ -236,7 +236,13 @@ class DistributedGolfSpot(DistributedObject.DistributedObject, FSM.FSM):
     def __allowDetect(self, task):
         if self.fadeTrack:
             self.fadeTrack.finish()
-        self.fadeTrack = Sequence(self.ballModel.colorScaleInterval(0.2, self.ballColor), Func(self.ballModel.clearTransparency), name='fadeTrack-allowDetect')
+        ballModel = self.ballModel
+
+        def _safeClearTransparency():
+            if ballModel and not ballModel.isEmpty():
+                ballModel.clearTransparency()
+
+        self.fadeTrack = Sequence(ballModel.colorScaleInterval(0.2, self.ballColor), Func(_safeClearTransparency), name='fadeTrack-allowDetect')
         self.fadeTrack.start()
         self.trigger.unstash()
         self.accept(self.triggerEvent, self.__hitTrigger)
