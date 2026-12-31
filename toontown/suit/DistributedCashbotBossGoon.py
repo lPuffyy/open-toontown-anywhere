@@ -115,6 +115,10 @@ class DistributedCashbotBossGoon(DistributedGoon.DistributedGoon, DistributedCas
         self.stashCollisions()
         return Task.done
 
+    def d_suggestResync(self, *args, **kwargs):
+        # DistributedCashbotBossGoon does not declare suggestResync in toon.dc.
+        return
+
     def fellOut(self):
         self.b_destroyGoon()
 

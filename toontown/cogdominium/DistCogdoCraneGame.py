@@ -44,6 +44,7 @@ class DistCogdoCraneGame(CogdoCraneGameBase, DistCogdoLevelGame):
         self._physicsTask = None
         self._vfxIvals = []
         self.cogDefeatSfx = None
+        self.timer = None
 
     def getTitle(self):
         return TTL.CogdoCraneGameTitle
@@ -328,6 +329,8 @@ class DistCogdoCraneGame(CogdoCraneGameBase, DistCogdoLevelGame):
             self.accept(self._durationChangedEvent, self._startTimer)
 
     def _startTimer(self):
+        if not self.timer:
+            return
         timeLeft = max(0.0, GameConsts.Settings.GameDuration.get() - self.getCurrentGameTime())
         self.timer.posInTopRightCorner()
         self.timer.setTime(timeLeft)
@@ -365,9 +368,10 @@ class DistCogdoCraneGame(CogdoCraneGameBase, DistCogdoLevelGame):
     def enterFinish(self):
         DistCogdoLevelGame.enterFinish(self)
         timeLeft = max(0.0, GameConsts.FinishDuration - (globalClock.getRealTime() - self.getFinishTime()))
-        self.timer.setTime(timeLeft)
-        self.timer.countdown(timeLeft, self.timerExpired)
-        self.timer.unstash()
+        if self.timer:
+            self.timer.setTime(timeLeft)
+            self.timer.countdown(timeLeft, self.timerExpired)
+            self.timer.unstash()
         if self._guiMgr:
             numPlayers = max(1, len(self.getToonIds()))
             target = GameConsts.getTargetLaffBank(self.getDifficulty(), numPlayers)
