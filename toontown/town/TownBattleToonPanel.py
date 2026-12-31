@@ -28,10 +28,10 @@ class TownBattleToonPanel(DirectFrame):
         self.gagNode = self.attachNewNode('gag')
         self.gagNode.setPos(0.1, 0, 0.03)
         self.hasGag = 0
-        organicStarModel = loader.loadModel('phase_3.5/models/gui/name_star')
+        from toontown.toon.InventoryNew import createOrganicStarModel
+        organicStarModel = createOrganicStarModel()
         self.organicStar = organicStarModel.copyTo(self.gagNode)
         organicStarModel.removeNode()
-        self.organicStar.setColorScale(0.25, 0.85, 0.25, 1.0)
         self.organicStar.setPos(-0.065, 0, 0.065)
         self.organicStar.setScale(0.05)
         self.organicStar.hide()
