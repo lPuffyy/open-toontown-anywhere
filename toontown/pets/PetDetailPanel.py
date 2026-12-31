@@ -18,6 +18,13 @@ class PetDetailPanel(DirectFrame):
     def __init__(self, pet, closeCallback, parent = aspect2d, **kw):
         buttons = loader.loadModel('phase_3/models/gui/dialog_box_buttons_gui')
         gui = loader.loadModel('phase_3.5/models/gui/avatar_panel_gui')
+        chatGui = loader.loadModel('phase_3.5/models/gui/chat_input_gui')
+        self._scButtonImages = (
+            chatGui.find('**/ChtBx_ChtBtn_UP'),
+            chatGui.find('**/ChtBx_ChtBtn_DN'),
+            chatGui.find('**/ChtBx_ChtBtn_RLVR'),
+            chatGui.find('**/ChtBx_ChtBtn_UP'),
+        )
         detailPanel = gui.find('**/PetBattlePannel2')
         optiondefs = (('pos', (-4.52, 0.0, 3.05), None),
          ('scale', 3.58, None),
@@ -37,17 +44,21 @@ class PetDetailPanel(DirectFrame):
         self.labels = {}
         self.bars = {}
         self.trickButtons = {}
+        self.trickScButtons = {}
         self.update(pet)
         self.accept('petTrickPhrasesChanged', self.__refreshTrickButtons)
         buttons.removeNode()
         gui.removeNode()
+        chatGui.removeNode()
         return
 
     def cleanup(self):
         self.ignore('petTrickPhrasesChanged')
+        del self.trickScButtons
         del self.trickButtons
         del self.labels
         del self.bars
+        self._scButtonImages = None
         self._pet = None
         self.destroy()
 
@@ -55,7 +66,11 @@ class PetDetailPanel(DirectFrame):
         owned = getattr(base.localAvatar, 'petTrickPhrases', ())
         for trickId, button in self.trickButtons.items():
             isOwned = trickId in owned
-            button['state'] = DGG.NORMAL if isOwned else DGG.DISABLED
+            state = DGG.NORMAL if isOwned else DGG.DISABLED
+            button['state'] = state
+            scBtn = self.trickScButtons.get(trickId)
+            if scBtn is not None:
+                scBtn['state'] = state
             if not isOwned and trickId in self.bars:
                 self.bars[trickId]['frameColor'] = self.BarFrameColor
 
@@ -117,10 +132,28 @@ class PetDetailPanel(DirectFrame):
                         button.bind(DGG.ENTER, self.__onTrickEnter, extraArgs=[trickId])
                         button.bind(DGG.EXIT, self.__onTrickExit, extraArgs=[trickId])
                         self.trickButtons[trickId] = button
+                        scBtn = DirectButton(
+                            parent=bar,
+                            relief=None,
+                            image=self._scButtonImages,
+                            image_color=Vec4(0.75, 1.0, 0.6, 1.0),
+                            image3_color=Vec4(0.6, 0.6, 0.6, 0.45),
+                            image_scale=1.9,
+                            pos=(1.04, 0, 0),
+                            state=DGG.NORMAL if trickId in owned else DGG.DISABLED,
+                            command=self.__speakTrick,
+                            extraArgs=[trickId],
+                        )
+                        scBtn.bind(DGG.ENTER, self.__onTrickEnter, extraArgs=[trickId])
+                        scBtn.bind(DGG.EXIT, self.__onTrickExit, extraArgs=[trickId])
+                        self.trickScButtons[trickId] = scBtn
                     else:
                         bar['value'] = length + FUDGE_FACTOR
                         bar['text'] = str(int(hp)) + ' ' + TTLocalizer.Laff
+                        state = DGG.NORMAL if trickId in owned else DGG.DISABLED
                         if trickId in self.trickButtons:
-                            self.trickButtons[trickId]['state'] = DGG.NORMAL if trickId in owned else DGG.DISABLED
+                            self.trickButtons[trickId]['state'] = state
+                        if trickId in self.trickScButtons:
+                            self.trickScButtons[trickId]['state'] = state
 
         return
