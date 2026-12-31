@@ -7,6 +7,47 @@ from toontown.toonbase import ToontownGlobals
 from toontown.parties.CalendarGuiDay import CalendarGuiDay
 from toontown.toontowngui import TTDialog
 
+
+def getNextCatalogArrivalInfo(avatar = None, timeManager = None):
+    if avatar is None or timeManager is None:
+        return None
+    nextTime = getattr(avatar, 'catalogScheduleNextTime', 0)
+    if not nextTime:
+        return None
+    currentWeek = getattr(avatar, 'catalogScheduleCurrentWeek', 0)
+    tz = timeManager.serverTimeZone
+    nextDt = tz.normalize(datetime.fromtimestamp(nextTime * 60, tz))
+    curDt = timeManager.getCurServerDateTime()
+    nextWeek = currentWeek + 1
+    series = (nextWeek - 1) // ToontownGlobals.CatalogNumWeeksPerSeries + 1
+    issue = (nextWeek - 1) % ToontownGlobals.CatalogNumWeeksPerSeries + 1
+    deltaSeconds = (nextDt - curDt).total_seconds()
+    if deltaSeconds <= 0:
+        isReady = True
+        countdown = None
+        calendarDate = curDt.date()
+    else:
+        isReady = False
+        calendarDate = nextDt.date()
+        days = int(deltaSeconds // 86400)
+        hours = int((deltaSeconds % 86400) // 3600)
+        mins = max(1, int((deltaSeconds % 3600) // 60))
+        if days > 0:
+            countdown = ('%dd %dh' % (days, hours)) if hours > 0 else ('%dd' % days)
+        elif hours > 0:
+            countdown = ('%dh %dm' % (hours, mins)) if mins > 0 else ('%dh' % hours)
+        else:
+            countdown = '%dm' % mins
+    return {
+        'nextDt': nextDt,
+        'calendarDate': calendarDate,
+        'isReady': isReady,
+        'countdown': countdown,
+        'series': series,
+        'issue': issue,
+    }
+
+
 class CalendarGuiMonth(DirectFrame):
     notify = directNotify.newCategory('CalendarGuiMonth')
 
@@ -17,6 +58,7 @@ class CalendarGuiMonth(DirectFrame):
         self.holidayEventDates = ()
         self.holidayNotices = {}
         self.holidayDetails = None
+        self.catalogInfo = None
         self.onlyFutureDaysClickable = onlyFutureDaysClickable
         self.onlyFutureMonthsClickable = onlyFutureMonthsClickable
         if self.onlyFutureDaysClickable:
@@ -162,8 +204,12 @@ class CalendarGuiMonth(DirectFrame):
         guiDayDate = topLeftDate
         for guiDay in self.guiDays:
             guiDay.changeDate(self.curDate, guiDayDate, self.holidayNotices.get(guiDayDate.date(), ()),
-                              self.showHolidayDetails)
+                              self.showHolidayDetails, catalogInfo=self.catalogInfo)
             guiDayDate += timedelta(days=1)
+
+    def setCatalogArrivalInfo(self, catalogInfo):
+        self.catalogInfo = catalogInfo
+        self.changeMonth(0)
 
     def changeMonth(self, monthChange):
         self.closeHolidayDetails()

@@ -12,6 +12,8 @@ FUDGE_FACTOR = 0.01
 
 class PetDetailPanel(DirectFrame):
     notify = DirectNotifyGlobal.directNotify.newCategory('PetDetailPanel')
+    BarFrameColor = (0.4, 0.6, 0.4, 1)
+    BarHoverFrameColor = (0.52, 0.78, 0.52, 1)
 
     def __init__(self, pet, closeCallback, parent = aspect2d, **kw):
         buttons = loader.loadModel('phase_3/models/gui/dialog_box_buttons_gui')
@@ -31,27 +33,66 @@ class PetDetailPanel(DirectFrame):
         self.dataText = DirectLabel(self, text='', text_scale=0.09, text_align=TextNode.ALeft, text_wordwrap=15, relief=None, pos=(-0.7, 0.0, 0.55))
         self.bCancel = DirectButton(self, image=(buttons.find('**/CloseBtn_UP'), buttons.find('**/CloseBtn_DN'), buttons.find('**/CloseBtn_Rllvr')), relief=None, text=TTLocalizer.AvatarDetailPanelCancel, text_scale=0.05, text_pos=(0.12, -0.01), pos=(-0.88, 0.0, -0.68), scale=2.0, command=closeCallback)
         self.initialiseoptions(PetDetailPanel)
+        self._pet = pet
         self.labels = {}
         self.bars = {}
+        self.trickButtons = {}
         self.update(pet)
+        self.accept('petTrickPhrasesChanged', self.__refreshTrickButtons)
         buttons.removeNode()
         gui.removeNode()
         return
 
     def cleanup(self):
+        self.ignore('petTrickPhrasesChanged')
+        del self.trickButtons
         del self.labels
         del self.bars
+        self._pet = None
         self.destroy()
+
+    def __refreshTrickButtons(self, zoneId = 0):
+        owned = getattr(base.localAvatar, 'petTrickPhrases', ())
+        for trickId, button in self.trickButtons.items():
+            isOwned = trickId in owned
+            button['state'] = DGG.NORMAL if isOwned else DGG.DISABLED
+            if not isOwned and trickId in self.bars:
+                self.bars[trickId]['frameColor'] = self.BarFrameColor
+
+    def __onTrickEnter(self, trickId, event = None):
+        button = self.trickButtons.get(trickId)
+        bar = self.bars.get(trickId)
+        if button is not None and bar is not None and button['state'] == DGG.NORMAL:
+            bar['frameColor'] = self.BarHoverFrameColor
+
+    def __onTrickExit(self, trickId, event = None):
+        bar = self.bars.get(trickId)
+        if bar is not None:
+            bar['frameColor'] = self.BarFrameColor
+
+    def __speakTrick(self, trickId):
+        if trickId not in PetTricks.TrickId2scIds:
+            return
+        owned = getattr(base.localAvatar, 'petTrickPhrases', ())
+        if trickId not in owned:
+            return
+        isLockedDown = getattr(base.localAvatar, 'isLockedDown', None)
+        if isLockedDown and isLockedDown():
+            return
+        scId = PetTricks.TrickId2scIds[trickId][0]
+        base.talkAssistant.sendOpenSpeedChat(1, scId)
 
     def update(self, pet):
         if not pet:
             return
+        self._pet = pet
+        owned = getattr(base.localAvatar, 'petTrickPhrases', ())
         for trickId in list(PetTricks.TrickId2scIds.keys()):
             trickText = TTLocalizer.PetTrickStrings[trickId]
             if trickId < len(pet.trickAptitudes):
                 aptitude = pet.trickAptitudes[trickId]
                 bar = self.bars.get(trickId)
-                label = self.bars.get(trickId)
+                label = self.labels.get(trickId)
                 if aptitude != 0:
                     healRange = PetTricks.TrickHeals[trickId]
                     hp = lerp(healRange[0], healRange[1], aptitude)
@@ -67,12 +108,19 @@ class PetDetailPanel(DirectFrame):
                     else:
                         label['text'] = trickText
                     if not bar:
-                        self.bars[trickId] = DirectWaitBar(parent=self, pos=(0, 0, 0.43 - trickId * 0.155), relief=DGG.SUNKEN, frameSize=(-0.5,
+                        bar = DirectWaitBar(parent=self, pos=(0, 0, 0.43 - trickId * 0.155), relief=DGG.SUNKEN, frameSize=(-0.5,
                          0.9,
                          -0.1,
-                         0.1), borderWidth=(0.025, 0.025), scale=0.7, frameColor=(0.4, 0.6, 0.4, 1), barColor=barColor, range=1.0 + FUDGE_FACTOR, value=length + FUDGE_FACTOR, text=str(int(hp)) + ' ' + TTLocalizer.Laff, text_scale=TTLocalizer.PDPlaff, text_fg=(0.05, 0.14, 0.4, 1), text_align=TextNode.ALeft, text_pos=TTLocalizer.PDPlaffPos)
+                         0.1), borderWidth=(0.025, 0.025), scale=0.7, frameColor=self.BarFrameColor, barColor=barColor, range=1.0 + FUDGE_FACTOR, value=length + FUDGE_FACTOR, text=str(int(hp)) + ' ' + TTLocalizer.Laff, text_scale=TTLocalizer.PDPlaff, text_fg=(0.05, 0.14, 0.4, 1), text_align=TextNode.ALeft, text_pos=TTLocalizer.PDPlaffPos)
+                        self.bars[trickId] = bar
+                        button = DirectButton(parent=bar, relief=None, frameSize=(-1.45, 0.9, -0.1, 0.1), pressEffect=0, state=DGG.NORMAL if trickId in owned else DGG.DISABLED, command=self.__speakTrick, extraArgs=[trickId])
+                        button.bind(DGG.ENTER, self.__onTrickEnter, extraArgs=[trickId])
+                        button.bind(DGG.EXIT, self.__onTrickExit, extraArgs=[trickId])
+                        self.trickButtons[trickId] = button
                     else:
                         bar['value'] = length + FUDGE_FACTOR
-                        bar['text'] = (str(int(hp)) + ' ' + TTLocalizer.Laff,)
+                        bar['text'] = str(int(hp)) + ' ' + TTLocalizer.Laff
+                        if trickId in self.trickButtons:
+                            self.trickButtons[trickId]['state'] = DGG.NORMAL if trickId in owned else DGG.DISABLED
 
         return

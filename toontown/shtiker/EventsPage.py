@@ -10,7 +10,7 @@ from toontown.toonbase import ToontownGlobals
 from toontown.toontowngui import TTDialog
 from toontown.parties import PartyGlobals
 from toontown.parties import PartyUtils
-from toontown.parties.CalendarGuiMonth import CalendarGuiMonth
+from toontown.parties.CalendarGuiMonth import CalendarGuiMonth, getNextCatalogArrivalInfo
 from toontown.parties.PartyUtils import getPartyActivityIcon
 from toontown.parties.Party import Party
 from toontown.parties.ServerTimeGui import ServerTimeGui
@@ -209,7 +209,34 @@ class EventsPage(ShtikerPage.ShtikerPage):
         self.calendarGuiMonth = CalendarGuiMonth(self.calendarDisplay, curServerDate, onlyFutureMonthsClickable=True)
         pos = (0.35, 0, -0.69)
         self.toontownTimeGui = ServerTimeGui(self.calendarDisplay, pos)
+        stickerGui = loader.loadModel('phase_3.5/models/gui/stickerbook_gui')
+        self.catalogArrivalIcon = DirectLabel(parent=self.calendarDisplay, relief=None, pos=(-0.76, 0, -0.675), image=stickerGui.find('**/clarabelleCow'), image_scale=0.095)
+        stickerGui.removeNode()
+        self.catalogArrivalLabel = DirectLabel(parent=self.calendarDisplay, relief=None, pos=(-0.69, 0, -0.69), text='', text_align=TextNode.ALeft, text_scale=0.048, text_font=ToontownGlobals.getMillieFont(), text_fg=(40 / 255.0,
+         140 / 255.0,
+         246 / 255.0,
+         1.0), textMayChange=1)
+        self.updateCatalogArrival()
         return
+
+    def updateCatalogArrival(self):
+        info = getNextCatalogArrivalInfo(base.localAvatar, base.cr.toontownTimeManager)
+        self.calendarGuiMonth.setCatalogArrivalInfo(info)
+        if not hasattr(self, 'catalogArrivalLabel') or not hasattr(self, 'catalogArrivalIcon'):
+            return
+        if info is None:
+            self.catalogArrivalIcon.hide()
+            self.catalogArrivalLabel.hide()
+        elif info['isReady']:
+            self.catalogArrivalIcon.show()
+            self.catalogArrivalLabel['text'] = TTLocalizer.EventsPageNextCatalogReady
+            self.catalogArrivalLabel.show()
+        else:
+            nextDt = info['nextDt']
+            dateStr = '%s %d (%s)' % (TTLocalizer.Months[nextDt.month][:3], nextDt.day, info['countdown'])
+            self.catalogArrivalIcon.show()
+            self.catalogArrivalLabel['text'] = TTLocalizer.EventsPageNextCatalog % dateStr
+            self.catalogArrivalLabel.show()
 
     def loadNewsTab(self):
         self.newsDisplay = self.attachNewNode('news')
@@ -554,6 +581,12 @@ class EventsPage(ShtikerPage.ShtikerPage):
         self.stopHolidayRefresh()
         self.calendarGuiMonth.destroy()
         self.toontownTimeGui.destroy()
+        if hasattr(self, 'catalogArrivalIcon'):
+            self.catalogArrivalIcon.destroy()
+            del self.catalogArrivalIcon
+        if hasattr(self, 'catalogArrivalLabel'):
+            self.catalogArrivalLabel.destroy()
+            del self.catalogArrivalLabel
         taskMgr.remove('EventsPageUpdateTask-doLater')
         taskMgr.remove(self.DownloadArticlesTaskName)
         ShtikerPage.ShtikerPage.unload(self)
@@ -649,7 +682,7 @@ class EventsPage(ShtikerPage.ShtikerPage):
             self.invitationDisplay.hide()
             self.calendarDisplay.show()
             self.newsDisplay.hide()
-            self.calendarGuiMonth.changeMonth(0)
+            self.updateCatalogArrival()
             self.startHolidayRefresh()
         elif self.mode == EventsPage_News:
             self.titleLabel['text'] = ''

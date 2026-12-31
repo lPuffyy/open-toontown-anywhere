@@ -29,4 +29,5 @@ class NPCFriendPage(ShtikerPage.ShtikerPage):
         ShtikerPage.ShtikerPage.enter(self)
 
     def exit(self):
+        self.friendPanel.hideCardTooltip(force=True)
         ShtikerPage.ShtikerPage.exit(self)

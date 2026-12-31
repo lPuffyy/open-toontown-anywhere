@@ -157,7 +157,15 @@ class InventoryNew(InventoryBase.InventoryBase, DirectFrame):
         del self.detailNameLabel
         del self.detailAmountLabel
         del self.detailDataLabel
+        if hasattr(self, 'detailOrganicIcon') and self.detailOrganicIcon is not None:
+            self.detailOrganicIcon.removeNode()
+            del self.detailOrganicIcon
         del self.totalLabel
+        if hasattr(self, 'organicIcons'):
+            for iconRow in self.organicIcons:
+                for icon in iconRow:
+                    icon.removeNode()
+            del self.organicIcons
         for row in self.trackRows:
             row.destroy()
 
@@ -208,12 +216,19 @@ class InventoryNew(InventoryBase.InventoryBase, DirectFrame):
         self.detailDataLabel = DirectLabel(parent=self.detailFrame, text='', text_fg=(0.05, 0.14, 0.4, 1), scale=0.04, pos=(-0.22, 0, -0.24), text_font=getInterfaceFont(), text_align=TextNode.ALeft, relief=None)
         self.detailCreditLabel = DirectLabel(parent=self.detailFrame, text=TTLocalizer.InventorySkillCreditNone, text_fg=(0.05, 0.14, 0.4, 1), scale=0.04, pos=(-0.22, 0, -0.365), text_font=getInterfaceFont(), text_align=TextNode.ALeft, relief=None)
         self.detailCreditLabel.hide()
+        sosTextures = loader.loadModel('phase_3.5/models/gui/sos_textures')
+        gardenIconNode = sosTextures.find('**/gardenIcon')
+        self.detailOrganicIcon = gardenIconNode.copyTo(self.detailFrame)
+        self.detailOrganicIcon.setPos(-0.19, 0, 0.005)
+        self.detailOrganicIcon.setScale(0.045)
+        self.detailOrganicIcon.hide()
         self.totalLabel = DirectLabel(text='', parent=self.detailFrame, pos=(0, 0, -0.095), scale=0.05, text_fg=(0.05, 0.14, 0.4, 1), text_font=getInterfaceFont(), relief=None)
         self.updateTotalPropsText()
         self.trackRows = []
         self.trackNameLabels = []
         self.trackBars = []
         self.buttons = []
+        self.organicIcons = []
         for track in range(0, len(Tracks)):
             trackFrame = DirectFrame(parent=self.invFrame, image=self.rowModel, scale=(1.0, 1.0, 1.1), pos=(0, 0.3, self.TrackYOffset + track * self.TrackYSpacing), image_color=(TrackColors[track][0],
              TrackColors[track][1],
@@ -235,6 +250,7 @@ class InventoryNew(InventoryBase.InventoryBase, DirectFrame):
              TrackColors[track][2] * 0.9,
              1), text='0 / 0', text_scale=0.16, text_fg=(0, 0, 0, 0.8), text_align=TextNode.ACenter, text_pos=(0, -0.05)))
             self.buttons.append([])
+            self.organicIcons.append([])
             for item in range(0, len(Levels[track])):
                 button = DirectButton(parent=self.trackRows[track], image=(self.upButton,
                  self.downButton,
@@ -242,8 +258,14 @@ class InventoryNew(InventoryBase.InventoryBase, DirectFrame):
                  self.flatButton), geom=self.invModels[track][item], text='50', text_scale=0.04, text_align=TextNode.ARight, geom_scale=0.7, geom_pos=(-0.01, -0.1, 0), text_fg=Vec4(1, 1, 1, 1), text_pos=(0.07, -0.04), textMayChange=1, relief=None, image_color=(0, 0.6, 1, 1), pos=(self.ButtonXOffset + item * self.ButtonXSpacing + adjustLeft, -0.1, 0), command=self.__handleSelection, extraArgs=[track, item])
                 button.bind(DGG.ENTER, self.showDetail, extraArgs=[track, item])
                 button.bind(DGG.EXIT, self.hideDetail)
+                icon = gardenIconNode.copyTo(button)
+                icon.setPos(-0.068, -0.12, 0.036)
+                icon.setScale(0.042)
+                icon.hide()
                 self.buttons[track].append(button)
+                self.organicIcons[track].append(icon)
 
+        sosTextures.removeNode()
         return
 
     def __handleSelection(self, track, level):
@@ -287,6 +309,11 @@ class InventoryNew(InventoryBase.InventoryBase, DirectFrame):
         self.detailDataLabel.show()
         damage = getAvPropDamage(track, level, self.toon.experience.getExp(track))
         organicBonus = self.toon.checkGagBonus(track, level)
+        if hasattr(self, 'detailOrganicIcon') and self.detailOrganicIcon is not None:
+            if organicBonus:
+                self.detailOrganicIcon.show()
+            else:
+                self.detailOrganicIcon.hide()
         propBonus = self.checkPropBonus(track)
         damageBonusStr = ''
         damageBonus = 0
@@ -348,6 +375,8 @@ class InventoryNew(InventoryBase.InventoryBase, DirectFrame):
         self.detailAmountLabel.hide()
         self.detailDataLabel.hide()
         self.detailCreditLabel.hide()
+        if hasattr(self, 'detailOrganicIcon') and self.detailOrganicIcon is not None:
+            self.detailOrganicIcon.hide()
 
     def noDetail(self):
         self.totalLabel.hide()
@@ -355,6 +384,8 @@ class InventoryNew(InventoryBase.InventoryBase, DirectFrame):
         self.detailAmountLabel.hide()
         self.detailDataLabel.hide()
         self.detailCreditLabel.hide()
+        if hasattr(self, 'detailOrganicIcon') and self.detailOrganicIcon is not None:
+            self.detailOrganicIcon.hide()
 
     def setActivateMode(self, mode, heal = 1, trap = 1, lure = 1, bldg = 0, creditLevel = None, tutorialFlag = 0, gagTutMode = 0):
         self.notify.debug('setActivateMode() mode:%s heal:%s trap:%s lure:%s bldg:%s' % (mode,
@@ -1020,8 +1051,22 @@ class InventoryNew(InventoryBase.InventoryBase, DirectFrame):
 
         return (curSkill, retVal)
 
+    def _updateOrganicIcon(self, track, level, dimmed = False):
+        if not hasattr(self, 'organicIcons') or track >= len(self.organicIcons):
+            return
+        row = self.organicIcons[track]
+        if level >= len(row):
+            return
+        icon = row[level]
+        if self.toon.checkGagBonus(track, level):
+            icon.show()
+            icon.setColorScale(1, 1, 1, 0.45 if dimmed else 1.0)
+        else:
+            icon.hide()
+
     def makePressable(self, button, track, level):
         organicBonus = self.toon.checkGagBonus(track, level)
+        self._updateOrganicIcon(track, level, dimmed=False)
         propBonus = self.checkPropBonus(track)
         bonus = organicBonus or propBonus
         if bonus:
@@ -1037,6 +1082,7 @@ class InventoryNew(InventoryBase.InventoryBase, DirectFrame):
 
     def makeDisabledPressable(self, button, track, level):
         organicBonus = self.toon.checkGagBonus(track, level)
+        self._updateOrganicIcon(track, level, dimmed=True)
         propBonus = self.checkPropBonus(track)
         bonus = organicBonus or propBonus
         if bonus:
@@ -1048,6 +1094,7 @@ class InventoryNew(InventoryBase.InventoryBase, DirectFrame):
 
     def makeNoncreditPressable(self, button, track, level):
         organicBonus = self.toon.checkGagBonus(track, level)
+        self._updateOrganicIcon(track, level, dimmed=False)
         propBonus = self.checkPropBonus(track)
         bonus = organicBonus or propBonus
         if bonus:
@@ -1063,6 +1110,7 @@ class InventoryNew(InventoryBase.InventoryBase, DirectFrame):
 
     def makeDeletePressable(self, button, track, level):
         organicBonus = self.toon.checkGagBonus(track, level)
+        self._updateOrganicIcon(track, level, dimmed=False)
         propBonus = self.checkPropBonus(track)
         bonus = organicBonus or propBonus
         if bonus:
@@ -1074,6 +1122,7 @@ class InventoryNew(InventoryBase.InventoryBase, DirectFrame):
 
     def makeUnpressable(self, button, track, level):
         organicBonus = self.toon.checkGagBonus(track, level)
+        self._updateOrganicIcon(track, level, dimmed=True)
         propBonus = self.checkPropBonus(track)
         bonus = organicBonus or propBonus
         if bonus:
@@ -1085,6 +1134,7 @@ class InventoryNew(InventoryBase.InventoryBase, DirectFrame):
 
     def makeBookUnpressable(self, button, track, level):
         organicBonus = self.toon.checkGagBonus(track, level)
+        self._updateOrganicIcon(track, level, dimmed=False)
         propBonus = self.checkPropBonus(track)
         bonus = organicBonus or propBonus
         if bonus:
@@ -1127,6 +1177,7 @@ class InventoryNew(InventoryBase.InventoryBase, DirectFrame):
         button = self.buttons[track][level]
         button['text'] = str(self.numItem(track, level))
         organicBonus = self.toon.checkGagBonus(track, level)
+        self._updateOrganicIcon(track, level, dimmed=False)
         propBonus = self.checkPropBonus(track)
         bonus = organicBonus or propBonus
         if bonus:
