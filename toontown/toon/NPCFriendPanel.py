@@ -91,6 +91,8 @@ class NPCFriendPanel(DirectFrame):
                 self.hideCardTooltip(card, force=True)
                 return
             self._tooltipPinnedCard = card
+        elif self._tooltipPinnedCard is not None and self._tooltipPinnedCard is not card:
+            self._tooltipPinnedCard = None
         desc = getSOSEffectDescription(npcId)
         if not desc:
             self.hideCardTooltip(card, force=True)

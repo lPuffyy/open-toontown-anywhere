@@ -18,91 +18,94 @@ def _getOrganicStarTexture(model):
     global _organicStarTexture
     if _organicStarTexture is not None:
         return _organicStarTexture
-    texs = model.findAllTextures()
-    if texs.getNumTextures() == 0:
-        return None
-    baseTex = texs.getTexture(0)
-    src = PNMImage()
-    if not baseTex.store(src):
-        return None
-    w, h = src.getXSize(), src.getYSize()
-    if w <= 0 or h <= 0 or not src.hasAlpha():
-        return None
-    # Locate exact UV sub-rectangle for name_star (0.6328, 0.7656) - (0.7422, 0.9844)
-    x0 = max(0, int(0.6328 * w))
-    x1 = min(w, int(0.7422 * w))
-    y0 = max(0, int((1.0 - 0.9844) * h))
-    y1 = min(h, int((1.0 - 0.7656) * h))
-    rw, rh = x1 - x0, y1 - y0
-    if rw <= 0 or rh <= 0:
-        return None
-    alphaGrid = [[src.getAlpha(x0 + dx, y0 + dy) for dx in range(rw)] for dy in range(rh)]
-    maxDist = 6
+    try:
+        texs = model.findAllTextures()
+        if texs.getNumTextures() == 0:
+            return None
+        baseTex = texs.getTexture(0)
+        src = PNMImage()
+        if not baseTex.store(src):
+            return None
+        w, h = src.getXSize(), src.getYSize()
+        if w <= 0 or h <= 0 or not src.hasAlpha():
+            return None
+        # Locate exact UV sub-rectangle for name_star (0.6328, 0.7656) - (0.7422, 0.9844)
+        x0 = max(0, int(0.6328 * w))
+        x1 = min(w, int(0.7422 * w))
+        y0 = max(0, int((1.0 - 0.9844) * h))
+        y1 = min(h, int((1.0 - 0.7656) * h))
+        rw, rh = x1 - x0, y1 - y0
+        if rw <= 0 or rh <= 0:
+            return None
+        alphaGrid = [[src.getAlpha(x0 + dx, y0 + dy) for dx in range(rw)] for dy in range(rh)]
+        maxDist = 6
 
-    def alphaDist(cx, cy):
-        best = maxDist
-        for oy in range(-maxDist, maxDist + 1):
-            ny = cy + oy
-            if ny < 0 or ny >= rh:
-                d = abs(oy)
-                if d < best:
-                    best = d
-                continue
-            row = alphaGrid[ny]
-            for ox in range(-maxDist, maxDist + 1):
-                nx = cx + ox
-                if nx < 0 or nx >= rw or row[nx] < 0.5:
-                    d = math.hypot(ox, oy)
+        def alphaDist(cx, cy):
+            best = maxDist
+            for oy in range(-maxDist, maxDist + 1):
+                ny = cy + oy
+                if ny < 0 or ny >= rh:
+                    d = abs(oy)
                     if d < best:
                         best = d
-        return best
+                    continue
+                row = alphaGrid[ny]
+                for ox in range(-maxDist, maxDist + 1):
+                    nx = cx + ox
+                    if nx < 0 or nx >= rw or row[nx] < 0.5:
+                        d = math.hypot(ox, oy)
+                        if d < best:
+                            best = d
+            return best
 
-    def lerp3(a, b, t):
-        t = max(0.0, min(1.0, t))
-        return (a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t)
+        def lerp3(a, b, t):
+            t = max(0.0, min(1.0, t))
+            return (a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t)
 
-    darkOutline = (0.04, 0.24, 0.06)
-    shadowBody = (0.07, 0.44, 0.12)
-    midBody = (0.14, 0.64, 0.19)
-    hiBody = (0.34, 0.84, 0.36)
-    glintColor = (0.88, 1.0, 0.88)
+        darkOutline = (0.04, 0.24, 0.06)
+        shadowBody = (0.07, 0.44, 0.12)
+        midBody = (0.14, 0.64, 0.19)
+        hiBody = (0.34, 0.84, 0.36)
+        glintColor = (0.88, 1.0, 0.88)
 
-    for dy in range(rh):
-        ny = dy / float(max(1, rh - 1))
-        for dx in range(rw):
-            a = alphaGrid[dy][dx]
-            if a <= 0.01:
-                continue
-            nx = dx / float(max(1, rw - 1))
-            d = alphaDist(dx, dy)
-            if d <= 2.2:
-                rgb = darkOutline
-            else:
-                tlBias = (1.0 - nx) * 0.62 + (1.0 - ny) * 0.55
-                distC = math.hypot(nx - 0.38, ny - 0.36)
-                if distC < 0.29 and tlBias > 0.52:
-                    rgb = hiBody
-                elif tlBias > 0.42:
-                    rgb = midBody
+        for dy in range(rh):
+            ny = dy / float(max(1, rh - 1))
+            for dx in range(rw):
+                a = alphaGrid[dy][dx]
+                if a <= 0.01:
+                    continue
+                nx = dx / float(max(1, rw - 1))
+                d = alphaDist(dx, dy)
+                if d <= 2.2:
+                    rgb = darkOutline
                 else:
-                    rgb = shadowBody
-                if d < 3.4:
-                    rgb = lerp3(darkOutline, rgb, (d - 2.2) / 1.2)
-                glintDist = abs((ny - 0.26) - (0.32 - nx) * 0.55)
-                if 0.22 <= nx <= 0.42 and 0.14 <= ny <= 0.34 and glintDist < 0.032:
-                    rgb = lerp3(rgb, glintColor, 0.85)
-                elif 0.18 <= nx <= 0.24 and 0.36 <= ny <= 0.41:
-                    rgb = lerp3(rgb, glintColor, 0.72)
-            src.setXelA(x0 + dx, y0 + dy, rgb[0], rgb[1], rgb[2], a)
+                    tlBias = (1.0 - nx) * 0.62 + (1.0 - ny) * 0.55
+                    distC = math.hypot(nx - 0.38, ny - 0.36)
+                    if distC < 0.29 and tlBias > 0.52:
+                        rgb = hiBody
+                    elif tlBias > 0.42:
+                        rgb = midBody
+                    else:
+                        rgb = shadowBody
+                    if d < 3.4:
+                        rgb = lerp3(darkOutline, rgb, (d - 2.2) / 1.2)
+                    glintDist = abs((ny - 0.26) - (0.32 - nx) * 0.55)
+                    if 0.22 <= nx <= 0.42 and 0.14 <= ny <= 0.34 and glintDist < 0.032:
+                        rgb = lerp3(rgb, glintColor, 0.85)
+                    elif 0.18 <= nx <= 0.24 and 0.36 <= ny <= 0.41:
+                        rgb = lerp3(rgb, glintColor, 0.72)
+                src.setXelA(x0 + dx, y0 + dy, rgb[0], rgb[1], rgb[2], a)
 
-    shadedTex = Texture('organic-gag-star')
-    shadedTex.load(src)
-    shadedTex.setMinfilter(baseTex.getMinfilter())
-    shadedTex.setMagfilter(baseTex.getMagfilter())
-    shadedTex.setWrapU(Texture.WMClamp)
-    shadedTex.setWrapV(Texture.WMClamp)
-    _organicStarTexture = shadedTex
-    return shadedTex
+        shadedTex = Texture('organic-gag-star')
+        shadedTex.load(src)
+        shadedTex.setMinfilter(baseTex.getMinfilter())
+        shadedTex.setMagfilter(baseTex.getMagfilter())
+        shadedTex.setWrapU(Texture.WMClamp)
+        shadedTex.setWrapV(Texture.WMClamp)
+        _organicStarTexture = shadedTex
+        return shadedTex
+    except Exception:
+        return None
 
 
 def createOrganicStarModel():

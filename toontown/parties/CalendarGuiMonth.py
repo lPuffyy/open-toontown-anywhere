@@ -31,13 +31,13 @@ def getNextCatalogArrivalInfo(avatar = None, timeManager = None):
         calendarDate = nextDt.date()
         days = int(deltaSeconds // 86400)
         hours = int((deltaSeconds % 86400) // 3600)
-        mins = max(1, int((deltaSeconds % 3600) // 60))
+        mins = int((deltaSeconds % 3600) // 60)
         if days > 0:
             countdown = ('%dd %dh' % (days, hours)) if hours > 0 else ('%dd' % days)
         elif hours > 0:
             countdown = ('%dh %dm' % (hours, mins)) if mins > 0 else ('%dh' % hours)
         else:
-            countdown = '%dm' % mins
+            countdown = '%dm' % max(1, mins)
     return {
         'nextDt': nextDt,
         'calendarDate': calendarDate,

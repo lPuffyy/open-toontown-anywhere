@@ -30,9 +30,12 @@ class InventoryPage(ShtikerPage.ShtikerPage):
         bankModel = loader.loadModel('phase_5.5/models/estate/jellybeanBank.bam')
         bankModel.setDepthWrite(1)
         bankModel.setDepthTest(1)
-        bankModel.find('**/jellybeans').setDepthWrite(0)
-        bankModel.find('**/jellybeans').setDepthTest(0)
+        jellybeans = bankModel.find('**/jellybeans')
+        if not jellybeans.isEmpty():
+            jellybeans.setDepthWrite(0)
+            jellybeans.setDepthTest(0)
         self.bankDisplay = DirectLabel(parent=self, relief=None, pos=(0.71, 0, -0.5), scale=0.68, text='', text_scale=0.18, text_fg=(0.95, 0.95, 0, 1), text_shadow=(0, 0, 0, 1), text_pos=(0, -0.1, 0), geom=bankModel, geom_scale=0.055, geom_pos=(0, 10, -0.20), geom_hpr=(0, 0, 0), text_font=ToontownGlobals.getSignFont())
+        bankModel.removeNode()
         self.__updateBankDisplay(base.localAvatar.getBankMoney())
         return
 
