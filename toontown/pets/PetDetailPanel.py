@@ -14,6 +14,7 @@ class PetDetailPanel(DirectFrame):
     notify = DirectNotifyGlobal.directNotify.newCategory('PetDetailPanel')
     BarFrameColor = (0.4, 0.6, 0.4, 1)
     BarHoverFrameColor = (0.52, 0.78, 0.52, 1)
+    SpeakTrickCooldown = 1.0
 
     def __init__(self, pet, closeCallback, parent = aspect2d, **kw):
         buttons = loader.loadModel('phase_3/models/gui/dialog_box_buttons_gui')
@@ -45,6 +46,9 @@ class PetDetailPanel(DirectFrame):
         self.bars = {}
         self.trickButtons = {}
         self.trickScButtons = {}
+        self._lastSpeakTrickTime = -self.SpeakTrickCooldown
+        self._speakCooldownTaskName = 'PetDetailPanel-speakCooldown-%d' % id(self)
+        self._inSpeakCooldown = False
         self.update(pet)
         self.accept('petTrickPhrasesChanged', self.__refreshTrickButtons)
         buttons.removeNode()
@@ -53,6 +57,7 @@ class PetDetailPanel(DirectFrame):
         return
 
     def cleanup(self):
+        taskMgr.remove(self._speakCooldownTaskName)
         self.ignore('petTrickPhrasesChanged')
         del self.trickScButtons
         del self.trickButtons
@@ -66,13 +71,18 @@ class PetDetailPanel(DirectFrame):
         owned = getattr(base.localAvatar, 'petTrickPhrases', ())
         for trickId, button in self.trickButtons.items():
             isOwned = trickId in owned
-            state = DGG.NORMAL if isOwned else DGG.DISABLED
+            state = DGG.NORMAL if (isOwned and not self._inSpeakCooldown) else DGG.DISABLED
             button['state'] = state
             scBtn = self.trickScButtons.get(trickId)
             if scBtn is not None:
                 scBtn['state'] = state
-            if not isOwned and trickId in self.bars:
+            if (not isOwned or self._inSpeakCooldown) and trickId in self.bars:
                 self.bars[trickId]['frameColor'] = self.BarFrameColor
+
+    def __endSpeakCooldown(self, task = None):
+        self._inSpeakCooldown = False
+        self.__refreshTrickButtons()
+        return task.done if task is not None else None
 
     def __onTrickEnter(self, trickId, event = None):
         button = self.trickButtons.get(trickId)
@@ -86,6 +96,8 @@ class PetDetailPanel(DirectFrame):
             bar['frameColor'] = self.BarFrameColor
 
     def __speakTrick(self, trickId):
+        if self._inSpeakCooldown:
+            return
         if trickId not in PetTricks.TrickId2scIds:
             return
         owned = getattr(base.localAvatar, 'petTrickPhrases', ())
@@ -94,6 +106,14 @@ class PetDetailPanel(DirectFrame):
         isLockedDown = getattr(base.localAvatar, 'isLockedDown', None)
         if isLockedDown and isLockedDown():
             return
+        now = globalClock.getRealTime()
+        if now - self._lastSpeakTrickTime < self.SpeakTrickCooldown:
+            return
+        self._lastSpeakTrickTime = now
+        self._inSpeakCooldown = True
+        self.__refreshTrickButtons()
+        taskMgr.remove(self._speakCooldownTaskName)
+        taskMgr.doMethodLater(self.SpeakTrickCooldown, self.__endSpeakCooldown, self._speakCooldownTaskName)
         scId = PetTricks.TrickId2scIds[trickId][0]
         base.talkAssistant.sendOpenSpeedChat(1, scId)
 
@@ -119,7 +139,7 @@ class PetDetailPanel(DirectFrame):
                         hp, length = divmod(hp, 1)
                         barColor = (0.9, 1, 0.7, 1)
                     if not label:
-                        self.labels[trickId] = DirectLabel(parent=self, relief=None, pos=(0, 0, 0.43 - trickId * 0.155), scale=0.7, text=trickText, text_scale=TTLocalizer.PDPtrickText, text_fg=(0.05, 0.14, 0.4, 1), text_align=TextNode.ALeft, text_pos=(-1.28, -0.05))
+                        self.labels[trickId] = DirectLabel(parent=self, relief=None, pos=(0, 0, 0.43 - trickId * 0.155), scale=0.7, text=trickText, text_scale=TTLocalizer.PDPtrickText, text_fg=(0.05, 0.14, 0.4, 1), text_align=TextNode.ALeft, text_pos=(-1.22, -0.05))
                     else:
                         label['text'] = trickText
                     if not bar:
@@ -139,7 +159,7 @@ class PetDetailPanel(DirectFrame):
                             image_color=Vec4(0.75, 1.0, 0.6, 1.0),
                             image3_color=Vec4(0.6, 0.6, 0.6, 0.45),
                             image_scale=1.9,
-                            pos=(-1.43, 0, 0),
+                            pos=(-1.37, 0, 0),
                             state=DGG.NORMAL if trickId in owned else DGG.DISABLED,
                             command=self.__speakTrick,
                             extraArgs=[trickId],

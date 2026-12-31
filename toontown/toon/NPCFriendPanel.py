@@ -98,21 +98,37 @@ class NPCFriendPanel(DirectFrame):
         self._tooltipCard = card
         self.tooltip['text'] = desc
         self.tooltip.resetFrameSize()
-        bounds = self.tooltip.getBounds()
-        if bounds is not None and len(bounds) >= 4:
-            width = max(0.1, bounds[1] - bounds[0])
-            height = max(0.05, bounds[3] - bounds[2])
-            centerZ = (bounds[2] + bounds[3]) / 2.0
-            self.tooltip['geom_scale'] = (width + 0.06, 1.0, height + 0.04)
-            self.tooltip['geom_pos'] = (0, 0, centerZ)
-        else:
-            width = 0.4
-            height = 0.1
+        width = None
+        height = None
+        centerZ = 0.0
+        try:
+            text0 = self.tooltip.component('text0')
+            p1, p2 = text0.getTightBounds()
+            width = max(0.1, p2.getX() - p1.getX())
+            height = max(0.05, p2.getZ() - p1.getZ())
+            centerZ = (p1.getZ() + p2.getZ()) / 2.0
+        except Exception:
+            try:
+                frame = self.tooltip.component('text0').textNode.getFrameActual()
+                scale = self.tooltip['text_scale']
+                sx = scale[0] if isinstance(scale, (tuple, list)) else scale
+                sz = scale[1] if isinstance(scale, (tuple, list)) else scale
+                width = max(0.1, (frame[1] - frame[0]) * sx)
+                height = max(0.05, (frame[3] - frame[2]) * sz)
+                centerZ = ((frame[2] + frame[3]) * 0.5) * sz
+            except Exception:
+                width = 0.4
+                height = 0.1
+                centerZ = 0.0
+        padW = 0.08
+        padH = 0.05
+        self.tooltip['geom_scale'] = (width + padW, 1.0, height + padH)
+        self.tooltip['geom_pos'] = (0, 0, centerZ)
         pos = card.getPos(aspect2d)
         targetZ = pos.getZ() + 0.22
         if pos.getZ() > 0.55:
             targetZ = pos.getZ() - 0.22 - height * 0.5
-        halfW = (width + 0.06) * 0.5
+        halfW = (width + padW) * 0.5
         minX = -0.95 + halfW
         maxX = 0.95 - halfW
         targetX = pos.getX()
