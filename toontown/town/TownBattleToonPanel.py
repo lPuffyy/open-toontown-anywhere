@@ -28,6 +28,13 @@ class TownBattleToonPanel(DirectFrame):
         self.gagNode = self.attachNewNode('gag')
         self.gagNode.setPos(0.1, 0, 0.03)
         self.hasGag = 0
+        organicStarModel = loader.loadModel('phase_3.5/models/gui/name_star')
+        self.organicStar = organicStarModel.copyTo(self.gagNode)
+        organicStarModel.removeNode()
+        self.organicStar.setColorScale(0.25, 0.85, 0.25, 1.0)
+        self.organicStar.setPos(-0.065, 0, 0.065)
+        self.organicStar.setScale(0.05)
+        self.organicStar.hide()
         passGui = gui.find('**/tt_t_gui_bat_pass')
         passGui.detachNode()
         self.passNode = self.attachNewNode('pass')
@@ -91,6 +98,7 @@ class TownBattleToonPanel(DirectFrame):
         self.sosText.hide()
         self.fireText.hide()
         self.gagNode.hide()
+        self.organicStar.hide()
         self.whichText.hide()
         self.passNode.hide()
         if self.hasGag:
@@ -115,6 +123,11 @@ class TownBattleToonPanel(DirectFrame):
             self.gag.setScale(0.8)
             self.gag.setPos(0, 0, 0.02)
             self.hasGag = 1
+            checkBonus = getattr(self.avatar, 'checkGagBonus', None)
+            if checkBonus and checkBonus(track, level):
+                self.organicStar.show()
+            else:
+                self.organicStar.hide()
             if numTargets is not None and targetIndex is not None and localNum is not None:
                 self.whichText.show()
                 self.whichText['text'] = self.determineWhichText(numTargets, targetIndex, localNum, index)
@@ -150,6 +163,9 @@ class TownBattleToonPanel(DirectFrame):
         if self.hasGag:
             self.gag.removeNode()
             del self.gag
+        if hasattr(self, 'organicStar'):
+            self.organicStar.removeNode()
+            del self.organicStar
         self.gagNode.removeNode()
         del self.gagNode
         DirectFrame.destroy(self)

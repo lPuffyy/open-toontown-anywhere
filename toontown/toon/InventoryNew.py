@@ -216,11 +216,11 @@ class InventoryNew(InventoryBase.InventoryBase, DirectFrame):
         self.detailDataLabel = DirectLabel(parent=self.detailFrame, text='', text_fg=(0.05, 0.14, 0.4, 1), scale=0.04, pos=(-0.22, 0, -0.24), text_font=getInterfaceFont(), text_align=TextNode.ALeft, relief=None)
         self.detailCreditLabel = DirectLabel(parent=self.detailFrame, text=TTLocalizer.InventorySkillCreditNone, text_fg=(0.05, 0.14, 0.4, 1), scale=0.04, pos=(-0.22, 0, -0.365), text_font=getInterfaceFont(), text_align=TextNode.ALeft, relief=None)
         self.detailCreditLabel.hide()
-        sosTextures = loader.loadModel('phase_3.5/models/gui/sos_textures')
-        gardenIconNode = sosTextures.find('**/gardenIcon')
-        self.detailOrganicIcon = gardenIconNode.copyTo(self.detailFrame)
+        organicStarModel = loader.loadModel('phase_3.5/models/gui/name_star')
+        self.detailOrganicIcon = organicStarModel.copyTo(self.detailFrame)
+        self.detailOrganicIcon.setColorScale(0.25, 0.85, 0.25, 1.0)
         self.detailOrganicIcon.setPos(-0.19, 0, 0.005)
-        self.detailOrganicIcon.setScale(0.045)
+        self.detailOrganicIcon.setScale(0.046)
         self.detailOrganicIcon.hide()
         self.totalLabel = DirectLabel(text='', parent=self.detailFrame, pos=(0, 0, -0.095), scale=0.05, text_fg=(0.05, 0.14, 0.4, 1), text_font=getInterfaceFont(), relief=None)
         self.updateTotalPropsText()
@@ -258,14 +258,15 @@ class InventoryNew(InventoryBase.InventoryBase, DirectFrame):
                  self.flatButton), geom=self.invModels[track][item], text='50', text_scale=0.04, text_align=TextNode.ARight, geom_scale=0.7, geom_pos=(-0.01, -0.1, 0), text_fg=Vec4(1, 1, 1, 1), text_pos=(0.07, -0.04), textMayChange=1, relief=None, image_color=(0, 0.6, 1, 1), pos=(self.ButtonXOffset + item * self.ButtonXSpacing + adjustLeft, -0.1, 0), command=self.__handleSelection, extraArgs=[track, item])
                 button.bind(DGG.ENTER, self.showDetail, extraArgs=[track, item])
                 button.bind(DGG.EXIT, self.hideDetail)
-                icon = gardenIconNode.copyTo(button)
+                icon = organicStarModel.copyTo(button)
+                icon.setColorScale(0.25, 0.85, 0.25, 1.0)
                 icon.setPos(-0.068, -0.12, 0.036)
-                icon.setScale(0.042)
+                icon.setScale(0.044)
                 icon.hide()
                 self.buttons[track].append(button)
                 self.organicIcons[track].append(icon)
 
-        sosTextures.removeNode()
+        organicStarModel.removeNode()
         return
 
     def __handleSelection(self, track, level):
@@ -1060,7 +1061,7 @@ class InventoryNew(InventoryBase.InventoryBase, DirectFrame):
         icon = row[level]
         if self.toon.checkGagBonus(track, level):
             icon.show()
-            icon.setColorScale(1, 1, 1, 0.45 if dimmed else 1.0)
+            icon.setColorScale(0.25, 0.85, 0.25, 0.45 if dimmed else 1.0)
         else:
             icon.hide()
 
