@@ -119,7 +119,7 @@ class PetDetailPanel(DirectFrame):
                         hp, length = divmod(hp, 1)
                         barColor = (0.9, 1, 0.7, 1)
                     if not label:
-                        self.labels[trickId] = DirectLabel(parent=self, relief=None, pos=(0, 0, 0.43 - trickId * 0.155), scale=0.7, text=trickText, text_scale=TTLocalizer.PDPtrickText, text_fg=(0.05, 0.14, 0.4, 1), text_align=TextNode.ALeft, text_pos=(-1.4, -0.05))
+                        self.labels[trickId] = DirectLabel(parent=self, relief=None, pos=(0, 0, 0.43 - trickId * 0.155), scale=0.7, text=trickText, text_scale=TTLocalizer.PDPtrickText, text_fg=(0.05, 0.14, 0.4, 1), text_align=TextNode.ALeft, text_pos=(-1.28, -0.05))
                     else:
                         label['text'] = trickText
                     if not bar:
@@ -128,7 +128,7 @@ class PetDetailPanel(DirectFrame):
                          -0.1,
                          0.1), borderWidth=(0.025, 0.025), scale=0.7, frameColor=self.BarFrameColor, barColor=barColor, range=1.0 + FUDGE_FACTOR, value=length + FUDGE_FACTOR, text=str(int(hp)) + ' ' + TTLocalizer.Laff, text_scale=TTLocalizer.PDPlaff, text_fg=(0.05, 0.14, 0.4, 1), text_align=TextNode.ALeft, text_pos=TTLocalizer.PDPlaffPos)
                         self.bars[trickId] = bar
-                        button = DirectButton(parent=bar, relief=None, frameSize=(-1.45, 0.9, -0.1, 0.1), pressEffect=0, state=DGG.NORMAL if trickId in owned else DGG.DISABLED, command=self.__speakTrick, extraArgs=[trickId])
+                        button = DirectButton(parent=bar, relief=None, frameSize=(-1.55, 0.9, -0.1, 0.1), pressEffect=0, state=DGG.NORMAL if trickId in owned else DGG.DISABLED, command=self.__speakTrick, extraArgs=[trickId])
                         button.bind(DGG.ENTER, self.__onTrickEnter, extraArgs=[trickId])
                         button.bind(DGG.EXIT, self.__onTrickExit, extraArgs=[trickId])
                         self.trickButtons[trickId] = button
@@ -139,7 +139,7 @@ class PetDetailPanel(DirectFrame):
                             image_color=Vec4(0.75, 1.0, 0.6, 1.0),
                             image3_color=Vec4(0.6, 0.6, 0.6, 0.45),
                             image_scale=1.9,
-                            pos=(1.04, 0, 0),
+                            pos=(-1.43, 0, 0),
                             state=DGG.NORMAL if trickId in owned else DGG.DISABLED,
                             command=self.__speakTrick,
                             extraArgs=[trickId],
