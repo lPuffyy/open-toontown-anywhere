@@ -16,8 +16,6 @@ def getSOSEffectDescription(npcId):
     if track is None:
         return ''
     if track == ToontownBattleGlobals.HEAL_TRACK:
-        if hp >= ToontownGlobals.MaxHpLimit:
-            return TTLocalizer.SOSTooltipHealFull
         return TTLocalizer.SOSTooltipHeal % hp
     if track == ToontownBattleGlobals.TRAP_TRACK:
         return TTLocalizer.SOSTooltipTrap % hp
