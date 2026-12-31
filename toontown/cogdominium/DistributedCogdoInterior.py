@@ -76,6 +76,7 @@ class DistributedCogdoInterior(DistributedObject.DistributedObject):
         self.barrelRoom = CogdoBarrelRoom.CogdoBarrelRoom()
         self.brResults = [[], []]
         self.barrelRoomIntroTrack = None
+        self.barrelRoomIntroDoneEvent = None
         self.penthouseOutroTrack = None
         self.penthouseOutroChatDoneTrack = None
         self.penthouseIntroTrack = None
@@ -667,7 +668,8 @@ class DistributedCogdoInterior(DistributedObject.DistributedObject):
     def __setupBarrelRoom(self):
         base.cr.playGame.getPlace().fsm.request('stopped')
         base.transitions.irisOut(0.0)
-        self.elevatorModelIn.detachNode()
+        if self.elevatorModelIn:
+            self.elevatorModelIn.detachNode()
         self._showExitElevator()
         self.barrelRoom.show()
         self.barrelRoom.placeToonsAtEntrance(self.toons)
@@ -692,7 +694,9 @@ class DistributedCogdoInterior(DistributedObject.DistributedObject):
 
     def exitBarrelRoomIntro(self):
         if self._wantBarrelRoom and not self.isBossFloor(self.currentFloor):
-            self.ignore(self.barrelRoomIntroDoneEvent)
+            if self.barrelRoomIntroDoneEvent:
+                self.ignore(self.barrelRoomIntroDoneEvent)
+                self.barrelRoomIntroDoneEvent = None
             if self.barrelRoomIntroTrack:
                 self.barrelRoomIntroTrack.finish()
                 DelayDelete.cleanupDelayDeletes(self.barrelRoomIntroTrack)

@@ -160,15 +160,17 @@ class CogdoBarrelRoom:
 
     def showRewardUi(self, results, callback = None):
         track, trackName = self.__rewardCamera()
-        if CogdoBarrelRoomConsts.ShowRewardUI:
+        if CogdoBarrelRoomConsts.ShowRewardUI and self.rewardUi:
             self.rewardUi.setRewards(results)
             self.rewardUi.unstash()
         taskMgr.doMethodLater(CogdoBarrelRoomConsts.RewardUiTime, self.__rewardUiTimeout, self.rewardUiTaskName, extraArgs=[callback])
         return (track, trackName)
 
     def setRewardResults(self, results):
-        self.rewardUi.setRewards(results)
+        if self.rewardUi:
+            self.rewardUi.setRewards(results)
 
     def hideRewardUi(self):
-        self.rewardUi.stash()
+        if self.rewardUi:
+            self.rewardUi.stash()
         taskMgr.remove(self.rewardUiTaskName)

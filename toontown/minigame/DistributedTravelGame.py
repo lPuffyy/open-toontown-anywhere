@@ -624,7 +624,8 @@ class DistributedTravelGame(DistributedMinigame):
     def exitMoveTrolley(self):
         self.notify.debug('exitMoveTrolley')
         self.currentSwitch = self.destSwitch
-        self.moveTrolleyIval.finish()
+        if self.moveTrolleyIval:
+            self.moveTrolleyIval.pause()
         self.moveCameraToTop()
         self.showMinigamesAndBonuses()
 
