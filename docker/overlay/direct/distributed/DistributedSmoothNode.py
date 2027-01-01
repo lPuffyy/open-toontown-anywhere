@@ -466,11 +466,6 @@ class DistributedSmoothNode(DistributedNode.DistributedNode,
 
     def d_suggestResync(self, avId, timestampA, timestampB,
                         serverTime, uncertainty):
-        # Some classes move smoothly without having this field in the dc file
-        # (the Cashbot boss's safes and goons, the Cashbot office's money
-        # bags); sending it for them raised an error in the message loop.
-        if self.dclass is None or self.dclass.getFieldByName("suggestResync") is None:
-            return
         serverTimeSec = math.floor(serverTime)
         serverTimeUSec = (serverTime - serverTimeSec) * 10000.0
         self.sendUpdate("suggestResync", [avId, timestampA, timestampB,

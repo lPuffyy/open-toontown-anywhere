@@ -34,6 +34,11 @@ class DistCogdoCraneObject(DistributedSmoothNode.DistributedSmoothNode, FSM.FSM)
         self.lerpInterval = None
         return
 
+    def d_suggestResync(self, avId, timestampA, timestampB, serverTime, uncertainty):
+        # These objects move smoothly but have no suggestResync field in toon.dc, so asking a player whose clock is off to
+        # set it again raised an error in the message loop each time.
+        pass
+
     def disable(self):
         self.cleanup()
         self.stopSmooth()
