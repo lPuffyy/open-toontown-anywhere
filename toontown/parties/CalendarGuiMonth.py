@@ -14,10 +14,15 @@ def getNextCatalogArrivalInfo(avatar = None, timeManager = None):
     nextTime = getattr(avatar, 'catalogScheduleNextTime', 0)
     if not nextTime:
         return None
-    currentWeek = getattr(avatar, 'catalogScheduleCurrentWeek', 0)
-    tz = timeManager.serverTimeZone
-    nextDt = tz.normalize(datetime.fromtimestamp(nextTime * 60, tz))
-    curDt = timeManager.getCurServerDateTime()
+    try:
+        currentWeek = getattr(avatar, 'catalogScheduleCurrentWeek', 0)
+        tz = getattr(timeManager, 'serverTimeZone', None)
+        if tz is None:
+            return None
+        nextDt = tz.normalize(datetime.fromtimestamp(nextTime * 60, tz))
+        curDt = timeManager.getCurServerDateTime()
+    except Exception:
+        return None
     nextWeek = currentWeek + 1
     series = (nextWeek - 1) // ToontownGlobals.CatalogNumWeeksPerSeries + 1
     issue = (nextWeek - 1) % ToontownGlobals.CatalogNumWeeksPerSeries + 1

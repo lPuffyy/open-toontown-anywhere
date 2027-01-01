@@ -17,17 +17,20 @@ def _getOrganicStarTexture(model):
     """Build and cache a cel-shaded emerald-green texture for TTO's name_star silhouette."""
     global _organicStarTexture
     if _organicStarTexture is not None:
-        return _organicStarTexture
+        return _organicStarTexture if _organicStarTexture is not False else None
     try:
         texs = model.findAllTextures()
         if texs.getNumTextures() == 0:
+            _organicStarTexture = False
             return None
         baseTex = texs.getTexture(0)
         src = PNMImage()
         if not baseTex.store(src):
+            _organicStarTexture = False
             return None
         w, h = src.getXSize(), src.getYSize()
         if w <= 0 or h <= 0 or not src.hasAlpha():
+            _organicStarTexture = False
             return None
         # Locate exact UV sub-rectangle for name_star (0.6328, 0.7656) - (0.7422, 0.9844)
         x0 = max(0, int(0.6328 * w))
@@ -105,6 +108,7 @@ def _getOrganicStarTexture(model):
         _organicStarTexture = shadedTex
         return shadedTex
     except Exception:
+        _organicStarTexture = False
         return None
 
 
@@ -1160,14 +1164,16 @@ class InventoryNew(InventoryBase.InventoryBase, DirectFrame):
 
         return (curSkill, retVal)
 
-    def _updateOrganicIcon(self, track, level, dimmed = False):
+    def _updateOrganicIcon(self, track, level, dimmed = False, organicBonus = None):
         if not hasattr(self, 'organicIcons') or track >= len(self.organicIcons):
             return
         row = self.organicIcons[track]
         if level >= len(row):
             return
         icon = row[level]
-        if self.toon.checkGagBonus(track, level):
+        if organicBonus is None:
+            organicBonus = self.toon.checkGagBonus(track, level)
+        if organicBonus:
             icon.show()
             icon.setColorScale(1, 1, 1, 0.45 if dimmed else 1.0)
         else:
@@ -1175,7 +1181,7 @@ class InventoryNew(InventoryBase.InventoryBase, DirectFrame):
 
     def makePressable(self, button, track, level):
         organicBonus = self.toon.checkGagBonus(track, level)
-        self._updateOrganicIcon(track, level, dimmed=False)
+        self._updateOrganicIcon(track, level, dimmed=False, organicBonus=organicBonus)
         propBonus = self.checkPropBonus(track)
         bonus = organicBonus or propBonus
         if bonus:
@@ -1191,7 +1197,7 @@ class InventoryNew(InventoryBase.InventoryBase, DirectFrame):
 
     def makeDisabledPressable(self, button, track, level):
         organicBonus = self.toon.checkGagBonus(track, level)
-        self._updateOrganicIcon(track, level, dimmed=True)
+        self._updateOrganicIcon(track, level, dimmed=True, organicBonus=organicBonus)
         propBonus = self.checkPropBonus(track)
         bonus = organicBonus or propBonus
         if bonus:
@@ -1203,7 +1209,7 @@ class InventoryNew(InventoryBase.InventoryBase, DirectFrame):
 
     def makeNoncreditPressable(self, button, track, level):
         organicBonus = self.toon.checkGagBonus(track, level)
-        self._updateOrganicIcon(track, level, dimmed=False)
+        self._updateOrganicIcon(track, level, dimmed=False, organicBonus=organicBonus)
         propBonus = self.checkPropBonus(track)
         bonus = organicBonus or propBonus
         if bonus:
@@ -1219,7 +1225,7 @@ class InventoryNew(InventoryBase.InventoryBase, DirectFrame):
 
     def makeDeletePressable(self, button, track, level):
         organicBonus = self.toon.checkGagBonus(track, level)
-        self._updateOrganicIcon(track, level, dimmed=False)
+        self._updateOrganicIcon(track, level, dimmed=False, organicBonus=organicBonus)
         propBonus = self.checkPropBonus(track)
         bonus = organicBonus or propBonus
         if bonus:
@@ -1231,7 +1237,7 @@ class InventoryNew(InventoryBase.InventoryBase, DirectFrame):
 
     def makeUnpressable(self, button, track, level):
         organicBonus = self.toon.checkGagBonus(track, level)
-        self._updateOrganicIcon(track, level, dimmed=True)
+        self._updateOrganicIcon(track, level, dimmed=True, organicBonus=organicBonus)
         propBonus = self.checkPropBonus(track)
         bonus = organicBonus or propBonus
         if bonus:
@@ -1243,7 +1249,7 @@ class InventoryNew(InventoryBase.InventoryBase, DirectFrame):
 
     def makeBookUnpressable(self, button, track, level):
         organicBonus = self.toon.checkGagBonus(track, level)
-        self._updateOrganicIcon(track, level, dimmed=False)
+        self._updateOrganicIcon(track, level, dimmed=False, organicBonus=organicBonus)
         propBonus = self.checkPropBonus(track)
         bonus = organicBonus or propBonus
         if bonus:
@@ -1286,7 +1292,7 @@ class InventoryNew(InventoryBase.InventoryBase, DirectFrame):
         button = self.buttons[track][level]
         button['text'] = str(self.numItem(track, level))
         organicBonus = self.toon.checkGagBonus(track, level)
-        self._updateOrganicIcon(track, level, dimmed=False)
+        self._updateOrganicIcon(track, level, dimmed=False, organicBonus=organicBonus)
         propBonus = self.checkPropBonus(track)
         bonus = organicBonus or propBonus
         if bonus:

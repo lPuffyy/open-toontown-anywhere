@@ -284,15 +284,19 @@ class RewardPanel(DirectFrame):
             else:
                 trackBar.hide()
 
-        gagMult, suitMult, isInvasion = getActiveBattleMultipliers(showMerits=hasAnySuit)
-        parts = [TTLocalizer.RewardPanelGagXpMult % formatXpMultiplier(gagMult)]
-        if suitMult is not None:
-            parts.append(TTLocalizer.RewardPanelSuitXpMult % formatXpMultiplier(suitMult))
-        multText = '  |  '.join(parts)
-        if isInvasion:
-            multText += TTLocalizer.RewardPanelXpInvasionTag
-        self.xpMultiplierLabel['text'] = multText
-        self.xpMultiplierLabel.show()
+        try:
+            gagMult, suitMult, isInvasion = getActiveBattleMultipliers(showMerits=hasAnySuit)
+            parts = [TTLocalizer.RewardPanelGagXpMult % formatXpMultiplier(gagMult)]
+            if suitMult is not None:
+                parts.append(TTLocalizer.RewardPanelSuitXpMult % formatXpMultiplier(suitMult))
+            multText = '  |  '.join(parts)
+            if isInvasion:
+                multText += TTLocalizer.RewardPanelXpInvasionTag
+            self.xpMultiplierLabel['text'] = multText
+            self.xpMultiplierLabel.show()
+        except Exception as e:
+            self.notify.warning('Failed to update XP multiplier label: %s' % e)
+            self.xpMultiplierLabel.hide()
 
     def incrementExp(self, track, newValue, toon):
         trackBar = self.trackBars[track]
