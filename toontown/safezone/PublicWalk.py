@@ -94,6 +94,8 @@ class PublicWalk(Walk.Walk):
             base.localAvatar.lerpCameraFov(self.previousFOV, 1.0)
 
     def __handleStickerBookEntry(self):
+        if base.localAvatar.book.isHudSettingsOpen():
+            return
         currentState = base.localAvatar.animFSM.getCurrentState().getName()
         if currentState == 'jumpAirborne':
             return
@@ -106,6 +108,9 @@ class PublicWalk(Walk.Walk):
             return
 
     def __handleOptionsEntry(self):
+        if base.localAvatar.book.isHudSettingsOpen():
+            base.localAvatar.book.closeHudSettings()
+            return
         currentState = base.localAvatar.animFSM.getCurrentState().getName()
         if currentState == 'jumpAirborne':
             return

@@ -985,6 +985,7 @@ class DistributedBossbotBoss(DistributedBossCog.DistributedBossCog, FSM.FSM):
     def setAttackCode(self, attackCode, avId = 0):
         if self.state != 'BattleFour':
             return
+        self.clearBossAttackWarning()
         self.numAttacks += 1
         self.notify.debug('numAttacks=%d' % self.numAttacks)
         self.attackCode = attackCode
@@ -1035,6 +1036,8 @@ class DistributedBossbotBoss(DistributedBossCog.DistributedBossCog, FSM.FSM):
             self.setDizzy(0)
             self.cleanupAttacks()
             self.doOvertimeAttack(avId)
+        if attackCode in DistributedBossCog.BossAttackWarningColors:
+            self.showBossAttackWarning(attackCode)
         return
 
     def signalAtTable(self):

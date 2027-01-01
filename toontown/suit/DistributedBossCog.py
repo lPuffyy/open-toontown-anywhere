@@ -23,6 +23,25 @@ from direct.controls.ControlManager import CollisionHandlerRayStart
 from direct.showbase import PythonUtil
 import random
 
+BossAttackWarningColors = {
+    ToontownGlobals.BossCogElectricFence: (0.2, 0.85, 1.0, 1.0),
+    ToontownGlobals.BossCogSwatLeft: (1.0, 0.6, 0.1, 1.0),
+    ToontownGlobals.BossCogSwatRight: (1.0, 0.6, 0.1, 1.0),
+    ToontownGlobals.BossCogAreaAttack: (1.0, 0.15, 0.1, 1.0),
+    ToontownGlobals.BossCogFrontAttack: (1.0, 0.45, 0.05, 1.0),
+    ToontownGlobals.BossCogRecoverDizzyAttack: (1.0, 0.45, 0.05, 1.0),
+    ToontownGlobals.BossCogDirectedAttack: (1.0, 0.9, 0.15, 1.0),
+    ToontownGlobals.BossCogStrafeAttack: (0.65, 0.35, 1.0, 1.0),
+    ToontownGlobals.BossCogSlowDirectedAttack: (1.0, 0.25, 0.65, 1.0),
+    ToontownGlobals.BossCogLawyerAttack: (0.25, 0.55, 1.0, 1.0),
+    ToontownGlobals.BossCogMoveAttack: (0.95, 0.35, 0.0, 1.0),
+    ToontownGlobals.BossCogGolfAttack: (0.35, 1.0, 0.35, 1.0),
+    ToontownGlobals.BossCogGolfAreaAttack: (1.0, 0.0, 0.8, 1.0),
+    ToontownGlobals.BossCogGearDirectedAttack: (0.2, 0.65, 1.0, 1.0),
+    ToontownGlobals.BossCogOvertimeAttack: (1.0, 0.5, 0.15, 1.0),
+}
+BossAttackWarningDefaultColor = (1.0, 0.25, 0.15, 1.0)
+
 class DistributedBossCog(DistributedAvatar.DistributedAvatar, BossCog.BossCog):
     notify = DirectNotifyGlobal.directNotify.newCategory('DistributedBossCog')
     allowClickedNameTag = True
@@ -60,6 +79,8 @@ class DistributedBossCog(DistributedAvatar.DistributedAvatar, BossCog.BossCog):
         self.activeIntervals = {}
         self.flashInterval = None
         self.elevatorType = ElevatorConstants.ELEVATOR_VP
+        self.bossAttackWarningTrack = None
+        self.bossAttackWarningNodes = []
         return
 
     def announceGenerate(self):
@@ -123,6 +144,7 @@ class DistributedBossCog(DistributedAvatar.DistributedAvatar, BossCog.BossCog):
         messenger.send('announceBoss', [self])
 
     def disable(self):
+        self.clearBossAttackWarning()
         DistributedAvatar.DistributedAvatar.disable(self)
         self.battleAId = None
         self.battleBId = None
@@ -144,6 +166,7 @@ class DistributedBossCog(DistributedAvatar.DistributedAvatar, BossCog.BossCog):
             self.DistributedBossCog_deleted
         except:
             self.DistributedBossCog_deleted = 1
+            self.clearBossAttackWarning()
             self.ignoreAll()
             DistributedAvatar.DistributedAvatar.delete(self)
             BossCog.BossCog.delete(self)
@@ -767,7 +790,74 @@ class DistributedBossCog(DistributedAvatar.DistributedAvatar, BossCog.BossCog):
         self.storeInterval(zapTrack, zapName)
         return
 
+    def clearBossAttackWarning(self, nodes=None):
+        if nodes is None:
+            track = self.bossAttackWarningTrack
+            self.bossAttackWarningTrack = None
+            if track:
+                track.finish()
+            nodes = self.bossAttackWarningNodes
+            self.bossAttackWarningNodes = []
+        for node in nodes:
+            if not node.isEmpty():
+                node.removeNode()
+        if nodes is self.bossAttackWarningNodes:
+            self.bossAttackWarningNodes = []
+
+    def __finishBossAttackWarning(self, nodes):
+        for node in nodes:
+            if not node.isEmpty():
+                node.removeNode()
+        if self.bossAttackWarningNodes is nodes:
+            self.bossAttackWarningNodes = []
+            self.bossAttackWarningTrack = None
+
+    def getBossAttackWarningColor(self, attackCode=None):
+        if attackCode is None:
+            attackCode = getattr(self, 'attackCode', None)
+        return BossAttackWarningColors.get(attackCode, BossAttackWarningDefaultColor)
+
+    def showBossAttackWarning(self, attackCode=None):
+        self.clearBossAttackWarning()
+        toon = getattr(base, 'localAvatar', None)
+        if toon is None:
+            toon = localAvatar
+        if not toon or getattr(toon, 'ghostMode', False) or toon.isEmpty() or toon.isHidden():
+            return
+        color = self.getBossAttackWarningColor(attackCode)
+        textNode = TextNode('bossAttackWarning')
+        textNode.setText('!')
+        textNode.setFont(ToontownGlobals.getSignFont())
+        textNode.setAlign(TextNode.ACenter)
+        textNode.setTextColor(color[0], color[1], color[2], color[3])
+        textNode.setShadow(0.08, 0.08)
+        textNode.setShadowColor(0, 0, 0, 1)
+        node = toon.attachNewNode(textNode)
+        node.setBillboardPointEye()
+        node.setTransparency(TransparencyAttrib.MAlpha)
+        node.setPos(0, 0, toon.height + 1.0)
+        node.setScale(0.3)
+        nodes = [node]
+        warningTrack = Sequence(
+            Parallel(
+                node.scaleInterval(0.15, 1.45, blendType='easeOut'),
+                node.posInterval(0.22, Point3(0, 0, toon.height + 1.8), blendType='easeOut'),
+            ),
+            node.scaleInterval(0.14, 1.0, blendType='easeInOut'),
+            node.scaleInterval(0.14, 1.35, blendType='easeInOut'),
+            node.scaleInterval(0.14, 1.0, blendType='easeInOut'),
+            Wait(0.55),
+            node.colorScaleInterval(0.25, VBase4(1, 1, 1, 0)),
+        )
+        self.bossAttackWarningNodes = nodes
+        self.bossAttackWarningTrack = Sequence(
+            warningTrack,
+            Func(self.__finishBossAttackWarning, nodes),
+        )
+        self.bossAttackWarningTrack.start()
+
     def setAttackCode(self, attackCode, avId = 0):
+        self.clearBossAttackWarning()
         self.attackCode = attackCode
         self.attackAvId = avId
         if attackCode == ToontownGlobals.BossCogDizzy:
@@ -799,6 +889,8 @@ class DistributedBossCog(DistributedAvatar.DistributedAvatar, BossCog.BossCog):
         elif attackCode == ToontownGlobals.BossCogNoAttack:
             self.setDizzy(0)
             self.doAnimate(None, raised=1)
+        if attackCode in BossAttackWarningColors:
+            self.showBossAttackWarning(attackCode)
         return
 
     def cleanupAttacks(self):

@@ -22,6 +22,10 @@ CatalogTypeWeekly = 1
 CatalogTypeBackorder = 2
 CatalogTypeMonthly = 3
 CatalogTypeLoyalty = 4
+# [CUSTOM - anywhere] CHG-87: match Toontown Rewritten's special item/emote waits.
+# Halving the old thresholds yields TTR's 45/90/180/270/360 day emote waits and
+# 180/270/360 day clothing waits.
+LoyaltyRequirementDivisor = 2
 
 class CatalogItem:
     notify = DirectNotifyGlobal.directNotify.newCategory('CatalogItem')
@@ -135,7 +139,12 @@ class CatalogItem:
         if not hasattr(self, 'loyaltyDays'):
             return 0
         else:
-            return self.loyaltyDays
+            # [CUSTOM - anywhere] CHG-87: apply the shorter loyalty wait to both
+            # newly generated catalogs and items already saved in existing ones.
+            days = self.loyaltyDays
+            if days <= 0:
+                return 0
+            return max(1, (days + LoyaltyRequirementDivisor // 2) // LoyaltyRequirementDivisor)
 
     def getPrice(self, catalogType):
         if catalogType == CatalogTypeBackorder:

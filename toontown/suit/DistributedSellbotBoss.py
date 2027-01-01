@@ -1254,6 +1254,7 @@ class DistributedSellbotBoss(DistributedBossCog.DistributedBossCog, FSM.FSM):
         return
 
     def doStrafe(self, side, direction):
+        self.showBossAttackWarning(ToontownGlobals.BossCogStrafeAttack)
         gearRoot = self.rotateNode.attachNewNode('gearRoot')
         if side == 0:
             gearRoot.setPos(0, -7, 3)

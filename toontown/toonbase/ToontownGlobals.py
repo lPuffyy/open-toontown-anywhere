@@ -38,7 +38,8 @@ BossbotHQCameraNear = 1.0
 SpeedwayCameraFar = 8000.0
 SpeedwayCameraNear = 1.0
 MaxMailboxContents = 30
-MaxHouseItems = 45
+# [CUSTOM - anywhere] CHG-69: allow up to 350 placed estate furniture items.
+MaxHouseItems = 350
 MaxAccessories = 50
 ExtraDeletedItems = 5
 DeletedItemLifetime = 7 * 24 * 60

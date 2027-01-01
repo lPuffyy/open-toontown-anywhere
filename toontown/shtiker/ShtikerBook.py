@@ -30,6 +30,8 @@ class ShtikerBook(DirectFrame, StateData.StateData):
         self.__obscured = 0
         self.__shown = 0
         self.__isOpen = 0
+        # [CUSTOM - anywhere] CHG-57: standalone Options overlay, independent of the book/place FSM.
+        self.__hudSettingsOpen = 0
         self.hide()
         self.setPos(0, 0, 0.1)
         self.pageOrder = [TTLocalizer.OptionsPageTitle,
@@ -59,6 +61,8 @@ class ShtikerBook(DirectFrame, StateData.StateData):
             self.notify.info('QA-REGRESSION: SHTICKERBOOK: Open')
         if self.entered:
             return
+        if self.__hudSettingsOpen:
+            self.__closeHudSettings()
         self.entered = 1
         messenger.send('releaseDirector')
         messenger.send('stickerBookEntered')
@@ -133,8 +137,30 @@ class ShtikerBook(DirectFrame, StateData.StateData):
         self.sidebarTop = high.z * paperScale - .04
         self.bookOpenButton = DirectButton(image=(bookModel.find('**/BookIcon_CLSD'), bookModel.find('**/BookIcon_OPEN'), bookModel.find('**/BookIcon_RLVR')), relief=None, parent=ScreenAnchors.bottomRight(), pos=(1.175, 0, -0.83), scale=0.305, command=self.__open)
         self.bookCloseButton = DirectButton(image=(bookModel.find('**/BookIcon_OPEN'), bookModel.find('**/BookIcon_CLSD'), bookModel.find('**/BookIcon_RLVR2')), relief=None, parent=ScreenAnchors.bottomRight(), pos=(1.175, 0, -0.83), scale=0.305, command=self.__close)
+        # [CUSTOM - anywhere] CHG-57: shortcut straight to Options without opening the Shticker Book first.
+        # Reuse the existing Options tab icon from the Shticker Book palette (no new asset).
+        optionsIconModel = loader.loadModel('phase_3.5/models/gui/sos_textures')
+        optionsIcon = optionsIconModel.find('**/switch')
+        self.settingsButton = DirectButton(relief=None, image=(optionsIcon, optionsIcon, optionsIcon), image_scale=(0.9, 1, 0.9), parent=ScreenAnchors.bottomRight(), pos=(1.175, 0, -0.47), scale=0.2, command=self.__openOptions)
+        self.settingsLabel = DirectLabel(parent=ScreenAnchors.bottomRight(), relief=None, text=TTLocalizer.HudSettingsButton, text_scale=0.045, text_fg=(1, 1, 1, 1), text_shadow=(0, 0, 0, 1), text_font=ToontownGlobals.getInterfaceFont(), pos=(1.175, 0, -0.615))
+        self.settingsButton.hide()
+        self.settingsLabel.hide()
+        optionsIconModel.removeNode()
+        # Standalone Options frame: same existing paper background as the book page, but no book UI/animation.
+        settingsModel = loader.loadModel('phase_3.5/models/gui/stickerbook_gui')
+        self.settingsFrame = DirectFrame(relief=None, sortOrder=DGG.BACKGROUND_SORT_INDEX, parent=aspect2d)
+        self.settingsFrame['image'] = settingsModel.find('**/big_book')
+        self.settingsFrame['image_scale'] = (2, 1, 1.5)
+        self.settingsFrame.resetFrameSize()
+        self.settingsFrame.setPos(0, 0, 0.1)
+        settingsModel.removeNode()
+        settingsButtonGui = loader.loadModel('phase_3/models/gui/dialog_box_buttons_gui')
+        self.settingsCloseButton = DirectButton(parent=self.settingsFrame, relief=None, image=(settingsButtonGui.find('**/CloseBtn_UP'), settingsButtonGui.find('**/CloseBtn_DN'), settingsButtonGui.find('**/CloseBtn_Rllvr')), scale=2.0, pos=(0.86, 0, 0.69), command=self.__closeHudSettings)
+        settingsButtonGui.removeNode()
+        self.settingsFrame.hide()
         self.bookOpenButton.hide()
         self.bookCloseButton.hide()
+        self.__setButtonVisibility()
         self.nextArrow = DirectButton(parent=self, relief=None, image=(bookModel.find('**/arrow_button'), bookModel.find('**/arrow_down'), bookModel.find('**/arrow_rollover')), scale=(0.1, 0.1, 0.1), pos=(0.838, 0, -0.661), command=self.__pageChange, extraArgs=[1])
         self.prevArrow = DirectButton(parent=self, relief=None, image=(bookModel.find('**/arrow_button'), bookModel.find('**/arrow_down'), bookModel.find('**/arrow_rollover')), scale=(-0.1, 0.1, 0.1), pos=(-0.838, 0, -0.661), command=self.__pageChange, extraArgs=[-1])
         arrowTop = self.nextArrow.guiItem.getFrame()[3]
@@ -147,11 +173,21 @@ class ShtikerBook(DirectFrame, StateData.StateData):
 
     def unload(self):
         loader.unloadModel('phase_3.5/models/gui/stickerbook_gui')
+        if self.__hudSettingsOpen:
+            self.__closeHudSettings(restoreAvatar=False)
+        self.settingsCloseButton.destroy()
+        del self.settingsCloseButton
+        self.settingsFrame.destroy()
+        del self.settingsFrame
         self.destroy()
         self.bookOpenButton.destroy()
         del self.bookOpenButton
         self.bookCloseButton.destroy()
         del self.bookCloseButton
+        self.settingsButton.destroy()
+        del self.settingsButton
+        self.settingsLabel.destroy()
+        del self.settingsLabel
         self.nextArrow.destroy()
         del self.nextArrow
         self.prevArrow.destroy()
@@ -364,6 +400,9 @@ class ShtikerBook(DirectFrame, StateData.StateData):
     def isObscured(self):
         return self.__obscured
 
+    def isHudSettingsOpen(self):
+        return self.__hudSettingsOpen
+
     def showButton(self):
         self.__shown = 1
         self.__setButtonVisibility()
@@ -375,7 +414,10 @@ class ShtikerBook(DirectFrame, StateData.StateData):
         localAvatar.newsButtonMgr.request('Hidden')
 
     def __setButtonVisibility(self):
-        if self.__isOpen:
+        if self.__hudSettingsOpen:
+            self.bookOpenButton.hide()
+            self.bookCloseButton.hide()
+        elif self.__isOpen:
             self.bookOpenButton.hide()
             self.bookCloseButton.show()
         elif self.__shown and not self.__obscured:
@@ -384,6 +426,13 @@ class ShtikerBook(DirectFrame, StateData.StateData):
         else:
             self.bookOpenButton.hide()
             self.bookCloseButton.hide()
+        if self.__hudSettingsOpen or self.__isOpen:
+            self.settingsButton.hide()
+            self.settingsLabel.hide()
+        else:
+            # [CUSTOM - anywhere] CHG-57: always available on the HUD, not tied to the book button state.
+            self.settingsButton.show()
+            self.settingsLabel.show()
 
     def shouldBookButtonBeHidden(self):
         result = False
@@ -395,7 +444,66 @@ class ShtikerBook(DirectFrame, StateData.StateData):
             result = True
         return result
 
+    def openHudSettings(self):
+        # [CUSTOM - anywhere] CHG-57: show the Options page as a standalone modal HUD frame
+        # directly from any place/state. Do not open the Shticker Book or change the place FSM.
+        if self.__hudSettingsOpen:
+            return
+        optionsPage = getattr(localAvatar, 'optionsPage', None)
+        if optionsPage is None:
+            return
+        self.__hudSettingsOpen = 1
+        self.__oldAvatarControlsEnabled = bool(getattr(localAvatar, 'avatarControlsEnabled', False))
+        if self.__oldAvatarControlsEnabled:
+            localAvatar.disableAvatarControls()
+        self.__oldGuiConflict = getattr(localAvatar, 'guiConflict', 0)
+        localAvatar.setGuiConflict(1)
+        self.__setButtonVisibility()
+        optionsPage.reparentTo(self.settingsFrame)
+        optionsPage.enter()
+        self.settingsFrame.show()
+        self.accept('shtiker-page-done', self.__hudSettingsPageDone)
+        self.accept(ToontownGlobals.OptionsPageHotkey, self.__closeHudSettings)
+
+    def closeHudSettings(self):
+        self.__closeHudSettings()
+
+    def __closeHudSettings(self, restoreAvatar=True):
+        if not self.__hudSettingsOpen:
+            return
+        self.__hudSettingsOpen = 0
+        self.ignore('shtiker-page-done')
+        self.ignore(ToontownGlobals.OptionsPageHotkey)
+        optionsPage = getattr(localAvatar, 'optionsPage', None)
+        if optionsPage is not None:
+            optionsPage.exit()
+            optionsPage.reparentTo(self)
+        self.settingsFrame.hide()
+        localAvatar.setGuiConflict(self.__oldGuiConflict)
+        if restoreAvatar and self.__oldAvatarControlsEnabled and not getattr(localAvatar, 'avatarControlsEnabled', False):
+            localAvatar.enableAvatarControls()
+        self.__setButtonVisibility()
+
+    def __hudSettingsPageDone(self):
+        optionsPage = getattr(localAvatar, 'optionsPage', None)
+        status = optionsPage.getDoneStatus() if optionsPage is not None else None
+        self.__closeHudSettings()
+        if status and status.get('mode') == 'exit':
+            self.__exitToontownFromHudSettings()
+
+    def __exitToontownFromHudSettings(self):
+        base.cr._userLoggingOut = True
+        if getattr(base.cr, 'timeManager', None):
+            base.cr.timeManager.setDisconnectReason(ToontownGlobals.DisconnectBookExit)
+        base.transitions.fadeScreen(1.0)
+        base.cr.gameFSM.request('closeShard')
+
+    def __openOptions(self):
+        self.openHudSettings()
+
     def __open(self):
+        if self.__hudSettingsOpen:
+            return
         messenger.send('enterStickerBook')
         if not localAvatar.getGardenStarted():
             for tab in self.pageTabs:

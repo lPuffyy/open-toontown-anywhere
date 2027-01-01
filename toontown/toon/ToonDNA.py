@@ -1767,6 +1767,18 @@ TailorCollections = {MAKE_A_TOON: [['bss1', 'bss2'],
                   ['gss13', 'gss15'],
                   ['bbs8'],
                   ['gsk7']]}
+
+def _mergePlaygroundTailorCollection(index):
+    merged = []
+    for tailorId in (TAMMY_TAILOR, LONGJOHN_LEROY, TAILOR_HARMONY, BONNIE_BLOSSOM, WARREN_BUNDLES, WORNOUT_WAYLON):
+        for style in TailorCollections[tailorId][index]:
+            if style not in merged:
+                merged.append(style)
+    return merged
+
+# [CUSTOM - anywhere] CHG-89: Create-a-Toon starts with every playground tailor's
+# clothing styles instead of only the original starter handful.
+TailorCollections[MAKE_A_TOON] = [_mergePlaygroundTailorCollection(index) for index in range(4)]
 BOY_SHIRTS = 0
 GIRL_SHIRTS = 1
 BOY_SHORTS = 2
