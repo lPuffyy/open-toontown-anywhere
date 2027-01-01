@@ -80,6 +80,7 @@ class QuietZoneState(StateData.StateData):
         self._setZoneCompleteCallbacks = None
         self._leftQuietZoneLocalCallbacks = {}
         self._setZoneCompleteLocalCallbacks = {}
+        base.cr.playGame.areaWatchdog.start(requestStatus)
         self.enqueueState(self, requestStatus)
         return
 
