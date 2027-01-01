@@ -107,6 +107,23 @@ def build_nuitka_command(
     return cmd
 
 
+def build_environment(plat, base_env=None):
+    """Return the environment for the Nuitka subprocess, tailored to the target platform."""
+    env = dict(os.environ if base_env is None else base_env)
+    overlay = os.path.join(REPO_ROOT, 'docker', 'overlay')
+    if os.path.isdir(overlay):
+        existing_pp = env.get('PYTHONPATH', '')
+        env['PYTHONPATH'] = overlay + (os.pathsep + existing_pp if existing_pp else '')
+    if plat == 'linux-arm64':
+        # AArch64 direct calls (R_AARCH64_CALL26) only reach +/-128 MB, and GNU ld.bfd
+        # cannot insert veneers; lld adds range-extension thunks automatically.
+        ldflags = env.get('LDFLAGS', '').split()
+        if not any(flag.startswith(('-fuse-ld=', '--ld-path=')) or flag == '-B'
+                   for flag in ldflags):
+            env['LDFLAGS'] = ' '.join(ldflags + ['-fuse-ld=lld'])
+    return env
+
+
 def _package_dist(dist_dir, out_dir, archive_stem, plat):
     os.makedirs(out_dir, exist_ok=True)
     if plat in ('linux64', 'linux-arm64'):
@@ -186,11 +203,7 @@ def main(argv=None):
         return 0
 
     os.makedirs(nuitka_out, exist_ok=True)
-    env = os.environ.copy()
-    overlay = os.path.join(REPO_ROOT, 'docker', 'overlay')
-    if os.path.isdir(overlay):
-        existing_pp = env.get('PYTHONPATH', '')
-        env['PYTHONPATH'] = overlay + (os.pathsep + existing_pp if existing_pp else '')
+    env = build_environment(plat)
 
     subprocess.check_call(cmd, cwd=REPO_ROOT, env=env)
 
