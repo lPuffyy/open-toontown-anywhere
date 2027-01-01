@@ -17,7 +17,9 @@ WAITING_TASKS = ('waitingForDatabase', 'goHomeFailed')
 # States in which a Place is not (or no longer) running.
 IDLE_PLACE_STATES = ('start', 'final')
 # Destinations that run without a Place.
-PLACELESS = ('minigame', 'golfcourse')
+PLACELESS = ('minigame', 'golfcourse', 'racetrack')
+# Destinations whose Place stays in its first state until the server has built the level and sent all of its rooms.
+LEVELS = ('factoryInterior', 'mintInterior', 'stageInterior', 'countryClubInterior')
 
 
 def stateName(fsm):
@@ -41,7 +43,8 @@ class AreaWatchdog:
     # Seconds with no area and nothing being waited for. A frame counts for at most a second, so a slow phone that is
     # busy loading (one very long frame) does not use the time up.
     StuckTime = 5.0
-    # The same, before the move has reached a step with a time limit of its own (asking for a party's zone).
+    # The same, before the move has reached a step with a time limit of its own (asking for a party's zone), and while a
+    # Cog facility's Place waits for its level.
     UnknownTime = 60.0
 
     def __init__(self, playGame):
@@ -77,6 +80,12 @@ class AreaWatchdog:
         # (an error while the place's first state starts, such as a teleport in, leaves it in transition for good)
         return not fsm.isInternalStateInFlux()
 
+    def __isWaitingForLevel(self):
+        if self.requestStatus.get('where') not in LEVELS or QuietZoneState.Queue:
+            return False
+        fsm = getattr(self.playGame.getPlace(), 'fsm', None)
+        return stateName(fsm) == 'start' and not fsm.isInternalStateInFlux()
+
     def __check(self, task):
         now = globalClock.getRealTime()
         elapsed, task.lastCheck = min(now - task.lastCheck, 1.0), now
@@ -88,7 +97,7 @@ class AreaWatchdog:
             return Task.again
         self.waited += elapsed
         started = QuietZoneState.Queue or stateName(self.playGame.fsm) != 'start' or base.cr.gameFSM.isInternalStateInFlux()
-        if self.waited < (self.StuckTime if started else self.UnknownTime):
+        if self.waited < (self.StuckTime if started and not self.__isWaitingForLevel() else self.UnknownTime):
             return Task.again
         self.__rescue()
         return Task.done
