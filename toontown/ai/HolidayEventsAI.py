@@ -83,23 +83,32 @@ class FireworkManagerAI(HolidayBaseAI.HolidayBaseAI):
         self.waitTaskName = 'waitStartFireworkShows-%d' % holidayId
 
     def start(self):
+        self.notify.info('Starting firework holiday %d (%s)' % (self.holidayId, time.ctime()))
         self.__waitForNextShow()
 
     def stop(self):
+        self.notify.info('Stopping firework holiday %d (%s)' % (self.holidayId, time.ctime()))
         taskMgr.remove(self.waitTaskName)
         self.stopAllShows()
 
-    def __waitForNextShow(self):
-        import time
-        now = time.localtime()
-        taskMgr.doMethodLater((60 - now[4]) * 60 - now[5], self.__startAllShows, self.waitTaskName)
+    def __waitForNextShow(self, afterShow=False):
+        waitTime = 3600.0 - (time.time() % 3600.0)
+        if afterShow and waitTime < 30.0:
+            waitTime += 3600.0
+        self.notify.info('Waiting %.1f seconds until next firework show (holiday %d)' % (waitTime, self.holidayId))
+        taskMgr.doMethodLater(waitTime, self.__startAllShows, self.waitTaskName)
 
     def __startAllShows(self, task):
+        started = 0
         for hood in self.air.hoods:
             style = self.zoneToStyleDict.get(hood.canonicalHoodId)
             if style is not None:
-                self.startShow(hood.zoneId, style)
-        self.__waitForNextShow()
+                try:
+                    started += self.startShow(hood.zoneId, style)
+                except Exception:
+                    self.notify.warning('Failed to start firework show in zone %s: %s' % (hood.zoneId, traceback.format_exc()))
+        self.notify.info('Started hourly firework shows (holiday %d) in %d zones' % (self.holidayId, started))
+        self.__waitForNextShow(afterShow=True)
         return Task.done
 
     def startShow(self, zoneId, style=0):

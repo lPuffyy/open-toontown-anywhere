@@ -197,6 +197,17 @@ name in SCHEDULE. Holidays with a server side (Trick-or-Treat, caroling, firewor
     # the end of the week. Jellybean weekend: Friday 6 PM to Monday noon, US Central time.
     WINDOWS = {'jellybean_days': (4, 18, 0, 12)}
     WINDOW_ZONE = 'America/Chicago'
+    # Yearly holidays that follow WINDOW_ZONE (US Central) down to the minute, ending past the final hour so a show is never cut off mid-way.
+    DATE_WINDOWS = {
+        'new_years_fireworks': ((12, 31, 0, 0), (1, 2, 2, 30)),
+    }
+
+    @staticmethod
+    def inDateWindow(now, window):
+        """True when datetime `now` (in WINDOW_ZONE) is inside ((m1, d1, h1, min1), (m2, d2, h2, min2)), supporting year wrap."""
+        start, end = window
+        cur = (now.month, now.day, now.hour, now.minute)
+        return start <= cur < end if start <= end else (cur >= start or cur < end)
 
     @staticmethod
     def inWindow(now, window):
@@ -223,11 +234,15 @@ name in SCHEDULE. Holidays with a server side (Trick-or-Treat, caroling, firewor
             if mode == 'auto' and name in cls.DEFAULT_OFF and raw is None:
                 mode = 'off'
             day = (today.month, today.day)
-            inRange = first <= day <= last if first <= last else (day >= first or day <= last)
-            if name in cls.WINDOWS and now is not None:
-                dayOk = cls.inWindow(now, cls.WINDOWS[name])
+            if name in cls.DATE_WINDOWS and now is not None:
+                inRange = cls.inDateWindow(now, cls.DATE_WINDOWS[name])
+                dayOk = True
             else:
-                dayOk = weekdays is None or today.weekday() in weekdays
+                inRange = first <= day <= last if first <= last else (day >= first or day <= last)
+                if name in cls.WINDOWS and now is not None:
+                    dayOk = cls.inWindow(now, cls.WINDOWS[name])
+                else:
+                    dayOk = weekdays is None or today.weekday() in weekdays
             if mode == 'on' or (mode != 'off' and inRange and dayOk):
                 ids.extend(holidayIds)
         return sorted(set(ids))

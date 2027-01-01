@@ -30,7 +30,8 @@ class DistributedFireworkShowAI(DistributedObjectAI.DistributedObjectAI):
         self.timestamp = timestamp
         self.sendUpdate("startShow",
                         (self.eventId, self.style, self.timestamp))
-        if simbase.air.config.GetBool('want-old-fireworks', 0):
+        cfg = getattr(simbase.air, 'config', None) or getattr(simbase, 'config', None)
+        if cfg and cfg.GetBool('want-old-fireworks', 0):
             duration = getShowDuration(self.eventId, self.style)
             taskMgr.doMethodLater(duration, self.fireworkShowDone, self.taskName("waitForShowDone"))
         else:
