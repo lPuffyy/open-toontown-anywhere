@@ -11600,7 +11600,7 @@ HQnpcFriends = {2001: (ToontownBattleGlobals.HEAL_TRACK,
  2308: (ToontownBattleGlobals.LURE_TRACK,
         5,
         0,
-        3),
+        4),
  4119: (ToontownBattleGlobals.SOUND_TRACK,
         5,
         80,
@@ -11731,6 +11731,9 @@ FOnpcFriends = {9310: (ToontownBattleGlobals.LURE_TRACK,
         2)}
 npcFriends = dict(HQnpcFriends)
 npcFriends.update(FOnpcFriends)
+NPCLureRounds = {1323: 4,
+ 2308: 5,
+ 3112: 6}
 
 def getNPCName(npcId):
     if npcId in NPCToonDict:
@@ -11766,3 +11769,7 @@ def getNPCTrackLevelHpRarity(npcId):
     if npcId in npcFriends:
         return npcFriends[npcId]
     return (None, None, None, None)
+
+
+def getNPCLureRounds(npcId):
+    return NPCLureRounds.get(npcId)
