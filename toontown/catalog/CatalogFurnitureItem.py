@@ -96,6 +96,8 @@ for closetId, maxClothes in list(ClosetToClothes.items()):
 
 MaxClosetIds = (508, 518)
 MaxTrunkIds = (4000, 4010)
+# Furniture that costs the same on backorder: CatalogBackorderMarkup is not applied.
+UnmarkedBackorderFurniture = (185, 195, 496, 745, 1065, 1085, 1270, 1685, 1687, 1705)
 FurnitureTypes = {100: ('phase_5.5/models/estate/chairA',
        None,
        None,
@@ -141,6 +143,15 @@ FurnitureTypes = {100: ('phase_5.5/models/estate/chairA',
        None,
        None,
        240),
+ 185: ('phase_5.5/models/estate/tufted_armchair',
+       None,
+       {0: (('**/couch', 'phase_5.5/maps/ginghamThrone.png'),),
+        1: (('**/couch', 'phase_5.5/maps/lilacThrone.png'),)},
+       600),
+ 195: ('phase_5.5/models/estate/heart_bistro_chair',
+       None,
+       None,
+       400),
  200: ('phase_5.5/models/estate/regular_bed',
        None,
        None,
@@ -295,6 +306,12 @@ FurnitureTypes = {100: ('phase_5.5/models/estate/chairA',
        None,
        None,
        0.5),
+ 496: ('phase_5.5/models/estate/bow_fireplace',
+       None,
+       {0: (('**/fireplace', 'phase_5.5/maps/pinkBowFireplace.png'),),
+        1: (('**/fireplace', 'phase_5.5/maps/lilacBowFireplace.png'),)},
+       1100,
+       FLIsTable),
  500: ('phase_5.5/models/estate/closetBoy',
        None,
        None,
@@ -464,6 +481,11 @@ FurnitureTypes = {100: ('phase_5.5/models/estate/chairA',
        None,
        None,
        480),
+ 745: ('phase_5.5/models/estate/bow_couch',
+       None,
+       {0: (('**/couch', 'phase_5.5/maps/ginghamBowCouch.png'),),
+        1: (('**/couch', 'phase_5.5/maps/lilacBowCouch.png'),)},
+       800),
  800: ('phase_3.5/models/modules/desk_only_wo_phone',
        None,
        None,
@@ -556,6 +578,18 @@ FurnitureTypes = {100: ('phase_5.5/models/estate/chairA',
         None,
         None,
         400),
+ 1065: ('phase_5.5/models/estate/quilted_bow_rug',
+        None,
+        {0: (('**/rug', 'phase_5.5/maps/quiltedBowRug.png'),),
+         1: (('**/rug', 'phase_5.5/maps/lilacQuiltedBowRug.png'),)},
+        400,
+        FLRug),
+ 1085: ('phase_5.5/models/estate/round_bow_rug',
+        None,
+        {0: (('**/rug', 'phase_5.5/maps/roundBowRug.png'),),
+         1: (('**/rug', 'phase_5.5/maps/lilacRoundBowRug.png'),)},
+        200,
+        FLRug),
  1100: ('phase_5.5/models/estate/cabinetRwood',
         None,
         None,
@@ -629,6 +663,11 @@ FurnitureTypes = {100: ('phase_5.5/models/estate/chairA',
          4: (('**/Bedroom_Table', woodColors[4]),),
          5: (('**/Bedroom_Table', woodColors[5]),)},
         220,
+        FLIsTable),
+ 1270: ('phase_5.5/models/estate/heart_bistro_table',
+        None,
+        None,
+        600,
         FLIsTable),
  1300: ('phase_5.5/models/estate/jellybeanBank',
         None,
@@ -796,10 +835,24 @@ FurnitureTypes = {100: ('phase_5.5/models/estate/chairA',
         None,
         200,
         FLOnTable),
+ 1685: ('phase_5.5/models/estate/candy_jar',
+        None,
+        None,
+        150,
+        FLOnTable),
+ 1687: ('phase_5.5/models/estate/cotton_candy_cone',
+        None,
+        None,
+        100,
+        FLOnTable),
  1700: ('phase_5.5/models/estate/popcornCart',
         None,
         None,
         400),
+ 1705: ('phase_5.5/models/estate/cotton_candy_machine',
+        None,
+        None,
+        500),
  1710: ('phase_5.5/models/estate/bugRoomLadyBug',
         None,
         None,
@@ -1002,6 +1055,9 @@ class CatalogFurnitureItem(CatalogAtticItem.CatalogAtticItem):
             return TTLocalizer.FurnitureTypeName
 
     def getName(self):
+        optionNames = TTLocalizer.FurnitureOptionNames.get(self.furnitureType)
+        if optionNames and self.colorOption != None:
+            return optionNames[self.colorOption]
         return TTLocalizer.FurnitureNames[self.furnitureType]
 
     def getFlags(self):
@@ -1075,6 +1131,12 @@ class CatalogFurnitureItem(CatalogAtticItem.CatalogAtticItem):
             return 50
         else:
             return CatalogItem.CatalogItem.getSalePrice(self)
+
+    def getBackPrice(self):
+        if self.furnitureType in UnmarkedBackorderFurniture:
+            return self.getCurrentPrice()
+        else:
+            return CatalogItem.CatalogItem.getBackPrice(self)
 
     def getBasePrice(self):
         return FurnitureTypes[self.furnitureType][FTBasePrice]

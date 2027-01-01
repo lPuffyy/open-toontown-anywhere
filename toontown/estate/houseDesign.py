@@ -304,6 +304,14 @@ class MovableObject(NodePath, DirectObject):
         cp = CollisionPolygon(Point3(Mx, My, mz), Point3(mx, My, mz), Point3(mx, My, Mz), Point3(Mx, My, Mz))
         cn.addSolid(cp)
         if self.getIsTable():
+            # A model can bring its own surfaces for items; without any, the top is the whole bounding box.
+            surfaces = [path for path in self.builtInCNodes if path.getName() == 'furniture_top']
+            for surface in surfaces:
+                top = surface.copyTo(self.collisionNodePath)
+                top.setMat(surface.getMat(self))
+                top.node().setIntoCollideMask(ToontownGlobals.FurnitureTopBitmask)
+            if surfaces:
+                return
             cn = CollisionNode('topCollisionNode')
             cn.setIntoCollideMask(ToontownGlobals.FurnitureTopBitmask)
             self.collisionNodePath.attachNewNode(cn)
