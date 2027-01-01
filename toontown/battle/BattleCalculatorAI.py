@@ -436,6 +436,10 @@ class BattleCalculatorAI:
                             rounds = self.NumRoundsLured[atkLevel]
                             wakeupChance = 100 - atkAcc * 2
                             npcLurer = attack[TOON_TRACK_COL] == NPCSOS
+                            if npcLurer:
+                                npcRounds = NPCToons.getNPCLureRounds(attack[TOON_TGT_COL])
+                                if npcRounds is not None:
+                                    rounds = npcRounds
                             currLureId = self.__addLuredSuitInfo(targetId, -1, rounds, wakeupChance, toonId, atkLevel, lureId=currLureId, npc=npcLurer)
                             if self.notify.getDebug():
                                 self.notify.debug('Suit lured for ' + str(rounds) + ' rounds max with ' + str(wakeupChance) + '% chance to wake up each round')
@@ -466,6 +470,10 @@ class BattleCalculatorAI:
                         rounds = self.NumRoundsLured[atkLevel]
                         wakeupChance = 100 - atkAcc * 2
                         npcLurer = attack[TOON_TRACK_COL] == NPCSOS
+                        if npcLurer:
+                            npcRounds = NPCToons.getNPCLureRounds(attack[TOON_TGT_COL])
+                            if npcRounds is not None:
+                                rounds = npcRounds
                         currLureId = self.__addLuredSuitInfo(targetId, -1, rounds, wakeupChance, toonId, atkLevel, lureId=currLureId, npc=npcLurer)
                         if self.notify.getDebug():
                             self.notify.debug('Suit lured for ' + str(rounds) + ' rounds max with ' + str(wakeupChance) + '% chance to wake up each round')

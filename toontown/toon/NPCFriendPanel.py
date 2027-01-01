@@ -20,8 +20,11 @@ def getSOSEffectDescription(npcId):
     if track == ToontownBattleGlobals.TRAP_TRACK:
         return TTLocalizer.SOSTooltipTrap % hp
     if track == ToontownBattleGlobals.LURE_TRACK:
-        idx = max(0, min(level, len(SOS_LURE_ROUNDS) - 1))
-        return TTLocalizer.SOSTooltipLure % SOS_LURE_ROUNDS[idx]
+        rounds = NPCToons.getNPCLureRounds(npcId)
+        if rounds is None:
+            idx = max(0, min(level, len(SOS_LURE_ROUNDS) - 1))
+            rounds = SOS_LURE_ROUNDS[idx]
+        return TTLocalizer.SOSTooltipLure % rounds
     if track == ToontownBattleGlobals.SOUND_TRACK:
         return TTLocalizer.SOSTooltipSound % hp
     if track == ToontownBattleGlobals.DROP_TRACK:
