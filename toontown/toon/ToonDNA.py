@@ -352,6 +352,9 @@ for _color in ('Pink', 'Lilac'):
 BASEBALL_TEES = len(Shirts)
 for _tee in ('baseballTee', 'charcoalBaseballTee'):
     Shirts.append('phase_4/maps/tt_t_chr_avt_shirt_%s.png' % _tee)
+PLAIN_SHIRTS = len(Shirts)
+for _color in ('Black', 'Gray'):
+    Shirts.append('phase_4/maps/tt_t_chr_avt_shirt_plain%s.png' % _color)
 BoyShirts = [(0, 0),
  (1, 1),
  (2, 2),
@@ -555,6 +558,9 @@ for _color in ('Pink', 'Lilac'):
 BASEBALL_TEE_SLEEVES = len(Sleeves)
 for _tee in ('baseballTee', 'charcoalBaseballTee'):
     Sleeves.append('phase_4/maps/tt_t_chr_avt_shirtSleeve_%s.png' % _tee)
+PLAIN_SLEEVES = len(Sleeves)
+for _color in ('Black', 'Gray'):
+    Sleeves.append('phase_4/maps/tt_t_chr_avt_shirtSleeve_plain%s.png' % _color)
 BoyShorts = ['phase_3/maps/desat_shorts_1.jpg',
  'phase_3/maps/desat_shorts_2.jpg',
  'phase_3/maps/desat_shorts_4.jpg',
@@ -1316,7 +1322,9 @@ ShirtStyles = {'bss1': [0, 0, [(0, 0),
  'rb_1': [RAINBOW_SHIRTS, RAINBOW_SLEEVES, [(27, 27)]],
  'rb_2': [RAINBOW_SHIRTS + 1, RAINBOW_SLEEVES + 1, [(27, 27)]],
  'bt_1': [BASEBALL_TEES, BASEBALL_TEE_SLEEVES, [(27, 27)]],
- 'bt_2': [BASEBALL_TEES + 1, BASEBALL_TEE_SLEEVES + 1, [(27, 27)]]}
+ 'bt_2': [BASEBALL_TEES + 1, BASEBALL_TEE_SLEEVES + 1, [(27, 27)]],
+ 'pb_1': [PLAIN_SHIRTS, PLAIN_SLEEVES, [(27, 27)]],
+ 'pg_1': [PLAIN_SHIRTS + 1, PLAIN_SLEEVES + 1, [(27, 27)]]}
 BottomStyles = {'bbs1': [0, [0,
            1,
            2,
@@ -1756,8 +1764,8 @@ TailorCollections = {MAKE_A_TOON: [['bss1', 'bss2'],
                ['gss1', 'gss2'],
                ['bbs1', 'bbs2'],
                ['gsk1', 'gsh1']],
- TAMMY_TAILOR: [['bss1', 'bss2'],
-                ['gss1', 'gss2'],
+ TAMMY_TAILOR: [['bss1', 'bss2', 'pb_1', 'pg_1'],
+                ['gss1', 'gss2', 'pb_1', 'pg_1'],
                 ['bbs1', 'bbs2'],
                 ['gsk1', 'gsh1']],
  LONGJOHN_LEROY: [['bss3', 'bss4', 'bss14'],

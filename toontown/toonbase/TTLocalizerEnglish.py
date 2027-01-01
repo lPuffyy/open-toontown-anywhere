@@ -5749,7 +5749,9 @@ ShirtStylesDescriptions = {'bss1': 'solid',
  'rb_1': 'Pink Rainbow Shirt',
  'rb_2': 'Lilac Rainbow Shirt',
  'bt_1': 'Baseball Tee',
- 'bt_2': 'Charcoal Baseball Tee'}
+ 'bt_2': 'Charcoal Baseball Tee',
+ 'pb_1': 'Plain Black Shirt',
+ 'pg_1': 'Plain Gray Shirt'}
 BottomStylesDescriptions = {'bbs1': 'plain w/ pockets',
  'bbs2': 'belt',
  'bbs3': 'cargo',
@@ -6335,9 +6337,11 @@ ClothingTypeNames = {1901: 'Waiter Suit Shirt',
  1821: 'Pink Rainbow Shirt',
  1822: 'Lilac Rainbow Shirt',
  1824: 'Dark Denim Shorts',
+ 1825: 'Plain Black Shirt',
  1826: 'Light Denim Shorts',
  1827: 'Baseball Tee',
- 1828: 'Charcoal Baseball Tee'}
+ 1828: 'Charcoal Baseball Tee',
+ 1829: 'Plain Gray Shirt'}
 AccessoryArticleNames = ('Hat',
  'Glasses',
  'Backpack',
