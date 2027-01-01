@@ -18,6 +18,8 @@ class DistributedPartyGate(DistributedObject.DistributedObject):
 
     def __init__(self, cr):
         DistributedObject.DistributedObject.__init__(self, cr)
+        # (destroyed in delete: a label that is left behind keeps the whole playground it stands in in memory)
+        self.signTexts = []
         self.publicPartyChooseGuiDoneEvent = 'doneChoosingPublicParty'
         self.publicPartyGui = PublicPartyGui(self.publicPartyChooseGuiDoneEvent)
         self.publicPartyGui.stash()
@@ -70,6 +72,7 @@ class DistributedPartyGate(DistributedObject.DistributedObject):
         leftText = DirectLabel.DirectLabel(parent=leftSign, pos=(0, 0.0, 0.0), relief=None, text=TTLocalizer.PartyGateLeftSign, text_align=TextNode.ACenter, text_font=gateFont, text_wordwrap=wordWrap, text_fg=Vec4(0.7, 0.3, 0.3, 1.0), scale=signScale)
         rightSign = partyGate.find('**/signTextR_locatorFront')
         rightText = DirectLabel.DirectLabel(parent=rightSign, pos=(0, 0.0, 0.0), relief=None, text=TTLocalizer.PartyGateRightSign, text_align=TextNode.ACenter, text_font=gateFont, text_wordwrap=wordWrap, text_fg=Vec4(0.7, 0.3, 0.3, 1.0), scale=signScale)
+        self.signTexts += [leftText, rightText]
         return
 
     def announceGenerate(self):
@@ -97,6 +100,10 @@ class DistributedPartyGate(DistributedObject.DistributedObject):
     def delete(self):
         DistributedObject.DistributedObject.delete(self)
         self.toontownTimeGui.destroy()
+        for text in self.signTexts:
+            text.destroy()
+
+        del self.signTexts
         del self.toontownTimeGui
         self.hourSoundInterval.finish()
         del self.hourSoundInterval
