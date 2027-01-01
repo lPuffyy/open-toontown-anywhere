@@ -349,6 +349,9 @@ for _suit in COG_SUITS:
 RAINBOW_SHIRTS = len(Shirts)
 for _color in ('Pink', 'Lilac'):
     Shirts.append('phase_4/maps/tt_t_chr_avt_shirt_rainbow%s.png' % _color)
+BASEBALL_TEES = len(Shirts)
+for _tee in ('baseballTee', 'charcoalBaseballTee'):
+    Shirts.append('phase_4/maps/tt_t_chr_avt_shirt_%s.png' % _tee)
 BoyShirts = [(0, 0),
  (1, 1),
  (2, 2),
@@ -549,6 +552,9 @@ for _suit in COG_SUITS:
 RAINBOW_SLEEVES = len(Sleeves)
 for _color in ('Pink', 'Lilac'):
     Sleeves.append('phase_4/maps/tt_t_chr_avt_shirtSleeve_rainbow%s.png' % _color)
+BASEBALL_TEE_SLEEVES = len(Sleeves)
+for _tee in ('baseballTee', 'charcoalBaseballTee'):
+    Sleeves.append('phase_4/maps/tt_t_chr_avt_shirtSleeve_%s.png' % _tee)
 BoyShorts = ['phase_3/maps/desat_shorts_1.jpg',
  'phase_3/maps/desat_shorts_2.jpg',
  'phase_3/maps/desat_shorts_4.jpg',
@@ -619,6 +625,9 @@ COG_SUIT_BOY_SHORTS = {}
 for _suit in COG_SUITS:
     COG_SUIT_BOY_SHORTS[_suit] = len(BoyShorts)
     BoyShorts.append(COG_SUIT_MAPS + _suit + '-shorts.png')
+DENIM_SHORTS = len(BoyShorts)
+for _shade in ('dark', 'light'):
+    BoyShorts.append('phase_4/maps/tt_t_chr_avt_shorts_%sDenim.png' % _shade)
 SHORTS = 0
 SKIRT = 1
 GirlBottoms = [('phase_3/maps/desat_skirt_1.jpg', SKIRT),
@@ -1305,7 +1314,9 @@ ShirtStyles = {'bss1': [0, 0, [(0, 0),
  'ugcms': [117, 104, [(27, 27)]],
  'lb_1': [119, 106, [(27, 27)]],
  'rb_1': [RAINBOW_SHIRTS, RAINBOW_SLEEVES, [(27, 27)]],
- 'rb_2': [RAINBOW_SHIRTS + 1, RAINBOW_SLEEVES + 1, [(27, 27)]]}
+ 'rb_2': [RAINBOW_SHIRTS + 1, RAINBOW_SLEEVES + 1, [(27, 27)]],
+ 'bt_1': [BASEBALL_TEES, BASEBALL_TEE_SLEEVES, [(27, 27)]],
+ 'bt_2': [BASEBALL_TEES + 1, BASEBALL_TEE_SLEEVES + 1, [(27, 27)]]}
 BottomStyles = {'bbs1': [0, [0,
            1,
            2,
@@ -1731,7 +1742,9 @@ BottomStyles = {'bbs1': [0, [0,
  'hw_gs5': [54, [27]],
  'hw_gs6': [55, [27]],
  'hw_gs7': [56, [27]],
- 'hw_gsk1': [53, [27]]}
+ 'hw_gsk1': [53, [27]],
+ 'dd_bs1': [DENIM_SHORTS, [27]],
+ 'ld_bs1': [DENIM_SHORTS + 1, [27]]}
 MAKE_A_TOON = 1
 TAMMY_TAILOR = 2004
 LONGJOHN_LEROY = 1007
@@ -1759,9 +1772,9 @@ TailorCollections = {MAKE_A_TOON: [['bss1', 'bss2'],
                   ['gss8', 'gss10', 'gss12'],
                   ['bbs6'],
                   ['gsk4', 'gsk5']],
- WARREN_BUNDLES: [['bss9', 'bss13'],
-                  ['gss7', 'gss11'],
-                  ['bbs7'],
+ WARREN_BUNDLES: [['bss9', 'bss13', 'bt_1', 'bt_2'],
+                  ['gss7', 'gss11', 'bt_1', 'bt_2'],
+                  ['bbs7', 'dd_bs1', 'ld_bs1'],
                   ['gsk6']],
  WORNOUT_WAYLON: [['bss11', 'bss15'],
                   ['gss13', 'gss15'],

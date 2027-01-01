@@ -5747,7 +5747,9 @@ ShirtStylesDescriptions = {'bss1': 'solid',
  'jb_2': 'Doodle Shirt',
  'ugcms': 'Get Connected Mover & Shaker',
  'rb_1': 'Pink Rainbow Shirt',
- 'rb_2': 'Lilac Rainbow Shirt'}
+ 'rb_2': 'Lilac Rainbow Shirt',
+ 'bt_1': 'Baseball Tee',
+ 'bt_2': 'Charcoal Baseball Tee'}
 BottomStylesDescriptions = {'bbs1': 'plain w/ pockets',
  'bbs2': 'belt',
  'bbs3': 'cargo',
@@ -5869,7 +5871,9 @@ BottomStylesDescriptions = {'bbs1': 'plain w/ pockets',
  'hw_gs5': 'Halloween SuperToon Shorts female',
  'hw_gs6': 'Halloween Vampire NoCape Shorts female',
  'hw_gs7': 'Halloween Dinosaur Shorts female',
- 'hw_gsk1': 'Halloween Pirate Skirt'}
+ 'hw_gsk1': 'Halloween Pirate Skirt',
+ 'dd_bs1': 'Dark Denim Shorts',
+ 'ld_bs1': 'Light Denim Shorts'}
 AwardMgrBoy = 'boy'
 AwardMgrGirl = 'girl'
 AwardMgrUnisex = 'unisex'
@@ -6329,7 +6333,11 @@ ClothingTypeNames = {1901: 'Waiter Suit Shirt',
  1801: 'Batty Moon Shirt',
  1802: 'Mittens Shirt',
  1821: 'Pink Rainbow Shirt',
- 1822: 'Lilac Rainbow Shirt'}
+ 1822: 'Lilac Rainbow Shirt',
+ 1824: 'Dark Denim Shorts',
+ 1826: 'Light Denim Shorts',
+ 1827: 'Baseball Tee',
+ 1828: 'Charcoal Baseball Tee'}
 AccessoryArticleNames = ('Hat',
  'Glasses',
  'Backpack',
