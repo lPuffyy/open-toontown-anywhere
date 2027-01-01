@@ -10,7 +10,7 @@ from toontown.toonbase import ToontownGlobals
 from toontown.toontowngui import TTDialog
 from toontown.parties import PartyGlobals
 from toontown.parties import PartyUtils
-from toontown.parties.CalendarGuiMonth import CalendarGuiMonth
+from toontown.parties.CalendarGuiMonth import CalendarGuiMonth, getNextCatalogArrivalInfo
 from toontown.parties.PartyUtils import getPartyActivityIcon
 from toontown.parties.Party import Party
 from toontown.parties.ServerTimeGui import ServerTimeGui
@@ -209,7 +209,12 @@ class EventsPage(ShtikerPage.ShtikerPage):
         self.calendarGuiMonth = CalendarGuiMonth(self.calendarDisplay, curServerDate, onlyFutureMonthsClickable=True)
         pos = (0.35, 0, -0.69)
         self.toontownTimeGui = ServerTimeGui(self.calendarDisplay, pos)
+        self.updateCatalogArrival()
         return
+
+    def updateCatalogArrival(self):
+        info = getNextCatalogArrivalInfo(base.localAvatar, base.cr.toontownTimeManager)
+        self.calendarGuiMonth.setCatalogArrivalInfo(info)
 
     def loadNewsTab(self):
         self.newsDisplay = self.attachNewNode('news')
@@ -649,7 +654,7 @@ class EventsPage(ShtikerPage.ShtikerPage):
             self.invitationDisplay.hide()
             self.calendarDisplay.show()
             self.newsDisplay.hide()
-            self.calendarGuiMonth.changeMonth(0)
+            self.updateCatalogArrival()
             self.startHolidayRefresh()
         elif self.mode == EventsPage_News:
             self.titleLabel['text'] = ''

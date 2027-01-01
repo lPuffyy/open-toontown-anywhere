@@ -19,6 +19,35 @@ from toontown.shtiker import DisguisePage
 from . import Fanfare
 from otp.otpbase import OTPGlobals
 
+
+def formatXpMultiplier(mult):
+    if abs(mult - round(mult)) < 1e-6:
+        return '%dx' % int(round(mult))
+    return '%.1fx' % mult
+
+
+def getActiveBattleMultipliers(showMerits=False):
+    inv = getattr(base.localAvatar, 'inventory', None)
+    battleMult = inv.getBattleCreditMultiplier() if inv else 1
+    respectInvasions = inv.getRespectInvasions() if inv else 1
+    rawInvMult = inv.getInvasionCreditMultiplier() if inv else 1
+    gagInvMult = rawInvMult if respectInvasions else 1
+    gagBoost = ToontownBattleGlobals.getGagXpBoost()
+    gagMult = battleMult * gagInvMult * gagBoost
+    suitMult = None
+    if showMerits:
+        zoneMeritMult = battleMult
+        cr = getattr(base, 'cr', None)
+        playGame = getattr(cr, 'playGame', None)
+        getPlace = getattr(playGame, 'getPlace', None)
+        place = getPlace() if getPlace else None
+        if place is not None and place.__class__.__name__ == 'FactoryInterior':
+            zoneMeritMult = ToontownBattleGlobals.getFactoryMeritMultiplier(getattr(place, 'zoneId', 0))
+        baseline = base.config.GetDouble('merit-baseline-multiplier', 2.0)
+        suitMult = zoneMeritMult * rawInvMult * baseline
+    return (gagMult, suitMult, rawInvMult > 1)
+
+
 class RewardPanel(DirectFrame):
     notify = DirectNotifyGlobal.directNotify.newCategory('RewardPanel')
     SkipBattleMovieEvent = 'skip-battle-movie-event'
@@ -87,6 +116,8 @@ class RewardPanel(DirectFrame):
              1), text='0/0', text_scale=0.18, text_fg=(0, 0, 0, 1), text_align=TextNode.ACenter, text_pos=(0, -0.05), pos=(0.4, 0, -0.09 * i)))
 
         self._battleGui = loader.loadModel('phase_3.5/models/gui/battle_gui')
+        self.xpMultiplierLabel = DirectLabel(parent=self.gagExpFrame, relief=None, pos=(0.32, 0, -0.635), text='', text_scale=0.052, text_fg=(0.05, 0.14, 0.4, 1), text_align=TextNode.ACenter, textMayChange=1)
+        self.xpMultiplierLabel.hide()
         self.skipButton = DirectButton(parent=self, relief=None, image=(self._battleGui.find('**/tt_t_gui_gen_skipSectionUp'),
          self._battleGui.find('**/tt_t_gui_gen_skipSectionDown'),
          self._battleGui.find('**/tt_t_gui_gen_skipSectionRollOver'),
@@ -191,6 +222,7 @@ class RewardPanel(DirectFrame):
         self.missedItemFrame.hide()
         trackBarOffset = 0
         self.skipButton['state'] = choice(noSkip, DGG.DISABLED, DGG.NORMAL)
+        hasAnySuit = False
         for i in range(len(SuitDNA.suitDepts)):
             meritBar = self.meritBars[i]
             meritLabel = self.meritLabels[i]
@@ -198,6 +230,7 @@ class RewardPanel(DirectFrame):
             merits = meritList[i]
             self.meritIncLabels[i].hide()
             if CogDisguiseGlobals.isSuitComplete(toon.cogParts, i):
+                hasAnySuit = True
                 if not self.trackBarsOffset:
                     trackBarOffset = 0.47
                     self.trackBarsOffset = 1
@@ -250,6 +283,20 @@ class RewardPanel(DirectFrame):
                 self.resetBarColor(i)
             else:
                 trackBar.hide()
+
+        try:
+            gagMult, suitMult, isInvasion = getActiveBattleMultipliers(showMerits=hasAnySuit)
+            parts = [TTLocalizer.RewardPanelGagXpMult % formatXpMultiplier(gagMult)]
+            if suitMult is not None:
+                parts.append(TTLocalizer.RewardPanelSuitXpMult % formatXpMultiplier(suitMult))
+            multText = '  |  '.join(parts)
+            if isInvasion:
+                multText += TTLocalizer.RewardPanelXpInvasionTag
+            self.xpMultiplierLabel['text'] = multText
+            self.xpMultiplierLabel.show()
+        except Exception as e:
+            self.notify.warning('Failed to update XP multiplier label: %s' % e)
+            self.xpMultiplierLabel.hide()
 
     def incrementExp(self, track, newValue, toon):
         trackBar = self.trackBars[track]

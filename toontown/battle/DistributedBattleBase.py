@@ -627,7 +627,7 @@ class DistributedBattleBase(DistributedNode, BattleBase):
             if track == SOS:
                 targetIndex = -1
             elif track == NPCSOS:
-                targetIndex = -1
+                targetIndex = targets[i] if i < len(targets) else -1
             elif track == PETSOS:
                 targetIndex = -1
             elif track == PASS:

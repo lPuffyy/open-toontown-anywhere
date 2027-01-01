@@ -31,6 +31,7 @@ class CalendarGuiDay(DirectFrame):
         self.dayClickCallback = dayClickCallback
         self.holidayNotices = ()
         self.holidayDetailsCallback = None
+        self.catalogInfo = None
         self.onlyFutureDaysClickable = onlyFutureDaysClickable
         DirectFrame.__init__(self, parent=parent)
         self.timedEvents = []
@@ -506,13 +507,38 @@ class CalendarGuiDay(DirectFrame):
             self.setScale(1.0)
             self.setPos(0, 0, 0)
 
-    def changeDate(self, startDate, myDate, holidayNotices=(), holidayDetailsCallback=None):
+    def changeDate(self, startDate, myDate, holidayNotices=(), holidayDetailsCallback=None, catalogInfo=None):
         self.startDate = startDate
         self.myDate = myDate
         self.holidayNotices = holidayNotices
         self.holidayDetailsCallback = holidayDetailsCallback
+        self.catalogInfo = catalogInfo
         self.scrollList.removeAndDestroyAllItems()
         self.update()
+
+    def addCatalogArrival(self):
+        info = self.catalogInfo
+        if not info:
+            return
+        if info['calendarDate'] != self.myDate.date():
+            return
+        if self.filter not in (ToontownGlobals.CalendarFilterShowAll, ToontownGlobals.CalendarFilterShowOnlyHolidays):
+            return
+        if info['isReady']:
+            title = TTLocalizer.CalendarNextCatalogTitle
+            desc = TTLocalizer.CalendarNextCatalogReadyDesc
+        else:
+            nextDt = info['nextDt']
+            dateStr = '%s %d' % (TTLocalizer.Months[nextDt.month][:3], nextDt.day)
+            timeStr = myStrftime(nextDt.time())
+            title = '%s %s' % (timeStr, TTLocalizer.CalendarNextCatalogTitle)
+            desc = TTLocalizer.CalendarNextCatalogDesc % {
+                'series': info['series'],
+                'issue': info['issue'],
+                'date': dateStr,
+                'time': timeStr,
+            }
+        self.addTitleAndDescToScrollList(title, desc)
 
     def addHolidayNotices(self):
         notices = self.visibleHolidayNotices()
@@ -547,6 +573,7 @@ class CalendarGuiDay(DirectFrame):
         self.adjustForMonth()
         self.addHolidayNotices()
         self.addWeeklyHolidays()
+        self.addCatalogArrival()
         self.collectTimedEvents()
         self.updateArrowButtons()
 

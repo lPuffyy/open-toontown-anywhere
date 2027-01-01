@@ -8,6 +8,120 @@ from direct.interval.IntervalGlobal import *
 from direct.directnotify import DirectNotifyGlobal
 from toontown.toonbase import ToontownGlobals
 from otp.otpbase import OTPGlobals
+import math
+
+_organicStarTexture = None
+
+
+def _getOrganicStarTexture(model):
+    """Build and cache a cel-shaded emerald-green texture for TTO's name_star silhouette."""
+    global _organicStarTexture
+    if _organicStarTexture is not None:
+        return _organicStarTexture if _organicStarTexture is not False else None
+    try:
+        texs = model.findAllTextures()
+        if texs.getNumTextures() == 0:
+            _organicStarTexture = False
+            return None
+        baseTex = texs.getTexture(0)
+        src = PNMImage()
+        if not baseTex.store(src):
+            _organicStarTexture = False
+            return None
+        w, h = src.getXSize(), src.getYSize()
+        if w <= 0 or h <= 0 or not src.hasAlpha():
+            _organicStarTexture = False
+            return None
+        # Locate exact UV sub-rectangle for name_star (0.6328, 0.7656) - (0.7422, 0.9844)
+        x0 = max(0, int(0.6328 * w))
+        x1 = min(w, int(0.7422 * w))
+        y0 = max(0, int((1.0 - 0.9844) * h))
+        y1 = min(h, int((1.0 - 0.7656) * h))
+        rw, rh = x1 - x0, y1 - y0
+        if rw <= 0 or rh <= 0:
+            return None
+        alphaGrid = [[src.getAlpha(x0 + dx, y0 + dy) for dx in range(rw)] for dy in range(rh)]
+        maxDist = 6
+
+        def alphaDist(cx, cy):
+            best = maxDist
+            for oy in range(-maxDist, maxDist + 1):
+                ny = cy + oy
+                if ny < 0 or ny >= rh:
+                    d = abs(oy)
+                    if d < best:
+                        best = d
+                    continue
+                row = alphaGrid[ny]
+                for ox in range(-maxDist, maxDist + 1):
+                    nx = cx + ox
+                    if nx < 0 or nx >= rw or row[nx] < 0.5:
+                        d = math.hypot(ox, oy)
+                        if d < best:
+                            best = d
+            return best
+
+        def lerp3(a, b, t):
+            t = max(0.0, min(1.0, t))
+            return (a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t)
+
+        darkOutline = (0.04, 0.24, 0.06)
+        shadowBody = (0.07, 0.44, 0.12)
+        midBody = (0.14, 0.64, 0.19)
+        hiBody = (0.34, 0.84, 0.36)
+        glintColor = (0.88, 1.0, 0.88)
+
+        for dy in range(rh):
+            ny = dy / float(max(1, rh - 1))
+            for dx in range(rw):
+                a = alphaGrid[dy][dx]
+                if a <= 0.01:
+                    continue
+                nx = dx / float(max(1, rw - 1))
+                d = alphaDist(dx, dy)
+                if d <= 2.2:
+                    rgb = darkOutline
+                else:
+                    tlBias = (1.0 - nx) * 0.62 + (1.0 - ny) * 0.55
+                    distC = math.hypot(nx - 0.38, ny - 0.36)
+                    if distC < 0.29 and tlBias > 0.52:
+                        rgb = hiBody
+                    elif tlBias > 0.42:
+                        rgb = midBody
+                    else:
+                        rgb = shadowBody
+                    if d < 3.4:
+                        rgb = lerp3(darkOutline, rgb, (d - 2.2) / 1.2)
+                    glintDist = abs((ny - 0.26) - (0.32 - nx) * 0.55)
+                    if 0.22 <= nx <= 0.42 and 0.14 <= ny <= 0.34 and glintDist < 0.032:
+                        rgb = lerp3(rgb, glintColor, 0.85)
+                    elif 0.18 <= nx <= 0.24 and 0.36 <= ny <= 0.41:
+                        rgb = lerp3(rgb, glintColor, 0.72)
+                src.setXelA(x0 + dx, y0 + dy, rgb[0], rgb[1], rgb[2], a)
+
+        shadedTex = Texture('organic-gag-star')
+        shadedTex.load(src)
+        shadedTex.setMinfilter(baseTex.getMinfilter())
+        shadedTex.setMagfilter(baseTex.getMagfilter())
+        shadedTex.setWrapU(Texture.WMClamp)
+        shadedTex.setWrapV(Texture.WMClamp)
+        _organicStarTexture = shadedTex
+        return shadedTex
+    except Exception:
+        _organicStarTexture = False
+        return None
+
+
+def createOrganicStarModel():
+    model = loader.loadModel('phase_3.5/models/gui/name_star')
+    shadedTex = _getOrganicStarTexture(model)
+    if shadedTex is not None:
+        model.setTexture(shadedTex, 1)
+        model.setColorScale(1, 1, 1, 1)
+    else:
+        model.setColorScale(0.14, 0.64, 0.19, 1.0)
+    return model
+
 
 class InventoryNew(InventoryBase.InventoryBase, DirectFrame):
     notify = DirectNotifyGlobal.directNotify.newCategory('InventoryNew')
@@ -157,7 +271,15 @@ class InventoryNew(InventoryBase.InventoryBase, DirectFrame):
         del self.detailNameLabel
         del self.detailAmountLabel
         del self.detailDataLabel
+        if hasattr(self, 'detailOrganicIcon') and self.detailOrganicIcon is not None:
+            self.detailOrganicIcon.removeNode()
+            del self.detailOrganicIcon
         del self.totalLabel
+        if hasattr(self, 'organicIcons'):
+            for iconRow in self.organicIcons:
+                for icon in iconRow:
+                    icon.removeNode()
+            del self.organicIcons
         for row in self.trackRows:
             row.destroy()
 
@@ -208,12 +330,18 @@ class InventoryNew(InventoryBase.InventoryBase, DirectFrame):
         self.detailDataLabel = DirectLabel(parent=self.detailFrame, text='', text_fg=(0.05, 0.14, 0.4, 1), scale=0.04, pos=(-0.22, 0, -0.24), text_font=getInterfaceFont(), text_align=TextNode.ALeft, relief=None)
         self.detailCreditLabel = DirectLabel(parent=self.detailFrame, text=TTLocalizer.InventorySkillCreditNone, text_fg=(0.05, 0.14, 0.4, 1), scale=0.04, pos=(-0.22, 0, -0.365), text_font=getInterfaceFont(), text_align=TextNode.ALeft, relief=None)
         self.detailCreditLabel.hide()
+        organicStarModel = createOrganicStarModel()
+        self.detailOrganicIcon = organicStarModel.copyTo(self.detailFrame)
+        self.detailOrganicIcon.setPos(-0.19, 0, 0.005)
+        self.detailOrganicIcon.setScale(0.046)
+        self.detailOrganicIcon.hide()
         self.totalLabel = DirectLabel(text='', parent=self.detailFrame, pos=(0, 0, -0.095), scale=0.05, text_fg=(0.05, 0.14, 0.4, 1), text_font=getInterfaceFont(), relief=None)
         self.updateTotalPropsText()
         self.trackRows = []
         self.trackNameLabels = []
         self.trackBars = []
         self.buttons = []
+        self.organicIcons = []
         for track in range(0, len(Tracks)):
             trackFrame = DirectFrame(parent=self.invFrame, image=self.rowModel, scale=(1.0, 1.0, 1.1), pos=(0, 0.3, self.TrackYOffset + track * self.TrackYSpacing), image_color=(TrackColors[track][0],
              TrackColors[track][1],
@@ -235,6 +363,7 @@ class InventoryNew(InventoryBase.InventoryBase, DirectFrame):
              TrackColors[track][2] * 0.9,
              1), text='0 / 0', text_scale=0.16, text_fg=(0, 0, 0, 0.8), text_align=TextNode.ACenter, text_pos=(0, -0.05)))
             self.buttons.append([])
+            self.organicIcons.append([])
             for item in range(0, len(Levels[track])):
                 button = DirectButton(parent=self.trackRows[track], image=(self.upButton,
                  self.downButton,
@@ -242,8 +371,14 @@ class InventoryNew(InventoryBase.InventoryBase, DirectFrame):
                  self.flatButton), geom=self.invModels[track][item], text='50', text_scale=0.04, text_align=TextNode.ARight, geom_scale=0.7, geom_pos=(-0.01, -0.1, 0), text_fg=Vec4(1, 1, 1, 1), text_pos=(0.07, -0.04), textMayChange=1, relief=None, image_color=(0, 0.6, 1, 1), pos=(self.ButtonXOffset + item * self.ButtonXSpacing + adjustLeft, -0.1, 0), command=self.__handleSelection, extraArgs=[track, item])
                 button.bind(DGG.ENTER, self.showDetail, extraArgs=[track, item])
                 button.bind(DGG.EXIT, self.hideDetail)
+                icon = organicStarModel.copyTo(button)
+                icon.setPos(-0.068, -0.12, 0.036)
+                icon.setScale(0.044)
+                icon.hide()
                 self.buttons[track].append(button)
+                self.organicIcons[track].append(icon)
 
+        organicStarModel.removeNode()
         return
 
     def __handleSelection(self, track, level):
@@ -287,6 +422,11 @@ class InventoryNew(InventoryBase.InventoryBase, DirectFrame):
         self.detailDataLabel.show()
         damage = getAvPropDamage(track, level, self.toon.experience.getExp(track))
         organicBonus = self.toon.checkGagBonus(track, level)
+        if hasattr(self, 'detailOrganicIcon') and self.detailOrganicIcon is not None:
+            if organicBonus:
+                self.detailOrganicIcon.show()
+            else:
+                self.detailOrganicIcon.hide()
         propBonus = self.checkPropBonus(track)
         damageBonusStr = ''
         damageBonus = 0
@@ -348,6 +488,8 @@ class InventoryNew(InventoryBase.InventoryBase, DirectFrame):
         self.detailAmountLabel.hide()
         self.detailDataLabel.hide()
         self.detailCreditLabel.hide()
+        if hasattr(self, 'detailOrganicIcon') and self.detailOrganicIcon is not None:
+            self.detailOrganicIcon.hide()
 
     def noDetail(self):
         self.totalLabel.hide()
@@ -355,6 +497,8 @@ class InventoryNew(InventoryBase.InventoryBase, DirectFrame):
         self.detailAmountLabel.hide()
         self.detailDataLabel.hide()
         self.detailCreditLabel.hide()
+        if hasattr(self, 'detailOrganicIcon') and self.detailOrganicIcon is not None:
+            self.detailOrganicIcon.hide()
 
     def setActivateMode(self, mode, heal = 1, trap = 1, lure = 1, bldg = 0, creditLevel = None, tutorialFlag = 0, gagTutMode = 0):
         self.notify.debug('setActivateMode() mode:%s heal:%s trap:%s lure:%s bldg:%s' % (mode,
@@ -1020,8 +1164,24 @@ class InventoryNew(InventoryBase.InventoryBase, DirectFrame):
 
         return (curSkill, retVal)
 
+    def _updateOrganicIcon(self, track, level, dimmed = False, organicBonus = None):
+        if not hasattr(self, 'organicIcons') or track >= len(self.organicIcons):
+            return
+        row = self.organicIcons[track]
+        if level >= len(row):
+            return
+        icon = row[level]
+        if organicBonus is None:
+            organicBonus = self.toon.checkGagBonus(track, level)
+        if organicBonus:
+            icon.show()
+            icon.setColorScale(1, 1, 1, 0.45 if dimmed else 1.0)
+        else:
+            icon.hide()
+
     def makePressable(self, button, track, level):
         organicBonus = self.toon.checkGagBonus(track, level)
+        self._updateOrganicIcon(track, level, dimmed=False, organicBonus=organicBonus)
         propBonus = self.checkPropBonus(track)
         bonus = organicBonus or propBonus
         if bonus:
@@ -1037,6 +1197,7 @@ class InventoryNew(InventoryBase.InventoryBase, DirectFrame):
 
     def makeDisabledPressable(self, button, track, level):
         organicBonus = self.toon.checkGagBonus(track, level)
+        self._updateOrganicIcon(track, level, dimmed=True, organicBonus=organicBonus)
         propBonus = self.checkPropBonus(track)
         bonus = organicBonus or propBonus
         if bonus:
@@ -1048,6 +1209,7 @@ class InventoryNew(InventoryBase.InventoryBase, DirectFrame):
 
     def makeNoncreditPressable(self, button, track, level):
         organicBonus = self.toon.checkGagBonus(track, level)
+        self._updateOrganicIcon(track, level, dimmed=False, organicBonus=organicBonus)
         propBonus = self.checkPropBonus(track)
         bonus = organicBonus or propBonus
         if bonus:
@@ -1063,6 +1225,7 @@ class InventoryNew(InventoryBase.InventoryBase, DirectFrame):
 
     def makeDeletePressable(self, button, track, level):
         organicBonus = self.toon.checkGagBonus(track, level)
+        self._updateOrganicIcon(track, level, dimmed=False, organicBonus=organicBonus)
         propBonus = self.checkPropBonus(track)
         bonus = organicBonus or propBonus
         if bonus:
@@ -1074,6 +1237,7 @@ class InventoryNew(InventoryBase.InventoryBase, DirectFrame):
 
     def makeUnpressable(self, button, track, level):
         organicBonus = self.toon.checkGagBonus(track, level)
+        self._updateOrganicIcon(track, level, dimmed=True, organicBonus=organicBonus)
         propBonus = self.checkPropBonus(track)
         bonus = organicBonus or propBonus
         if bonus:
@@ -1085,6 +1249,7 @@ class InventoryNew(InventoryBase.InventoryBase, DirectFrame):
 
     def makeBookUnpressable(self, button, track, level):
         organicBonus = self.toon.checkGagBonus(track, level)
+        self._updateOrganicIcon(track, level, dimmed=False, organicBonus=organicBonus)
         propBonus = self.checkPropBonus(track)
         bonus = organicBonus or propBonus
         if bonus:
@@ -1127,6 +1292,7 @@ class InventoryNew(InventoryBase.InventoryBase, DirectFrame):
         button = self.buttons[track][level]
         button['text'] = str(self.numItem(track, level))
         organicBonus = self.toon.checkGagBonus(track, level)
+        self._updateOrganicIcon(track, level, dimmed=False, organicBonus=organicBonus)
         propBonus = self.checkPropBonus(track)
         bonus = organicBonus or propBonus
         if bonus:
