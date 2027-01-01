@@ -1078,8 +1078,8 @@ class FireworkShow(NodePath):
     showData[ToontownGlobals.COMBO_FIREWORKS] = showData[ToontownGlobals.NEWYEARS_FIREWORKS]
     sectionData = {ToontownGlobals.JULY4_FIREWORKS: [(0, 24), (24, len(showData[ToontownGlobals.JULY4_FIREWORKS]))],
      PartyGlobals.FireworkShows.Summer: [(0, 24), (24, len(showData[PartyGlobals.FireworkShows.Summer]))],
-     ToontownGlobals.NEWYEARS_FIREWORKS: [(0, len(showData[PartyGlobals.FireworkShows.Summer]))],
-     ToontownGlobals.COMBO_FIREWORKS: [(0, len(showData[PartyGlobals.FireworkShows.Summer]))]}
+     ToontownGlobals.NEWYEARS_FIREWORKS: [(0, len(showData[ToontownGlobals.NEWYEARS_FIREWORKS]))],
+     ToontownGlobals.COMBO_FIREWORKS: [(0, len(showData[ToontownGlobals.COMBO_FIREWORKS]))]}
     showMusic = {}
 
     @classmethod
@@ -1201,4 +1201,6 @@ class FireworkShow(NodePath):
             firework = None
 
         self.fireworks = []
+        if not self.isEmpty():
+            self.removeNode()
         return

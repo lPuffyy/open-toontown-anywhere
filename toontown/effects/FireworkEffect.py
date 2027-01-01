@@ -77,7 +77,7 @@ class FireworkEffect(NodePath):
     def getTrailEffectsIval(self):
         if not self.trailEffectsIval:
             if self.trailTypeId is None:
-                self.effectNode.setPos(self.velocity)
+                self.effectsNode.setPos(self.velocity)
                 self.trailEffectsIval = Wait(self.burstDelay)
                 return self.trailEffectsIval
             self.trailEffectsIval = Parallel()

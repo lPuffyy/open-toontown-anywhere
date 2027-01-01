@@ -1,6 +1,7 @@
 from direct.directnotify import DirectNotifyGlobal
 from direct.distributed.ClockDelta import *
 from direct.interval.IntervalGlobal import *
+from direct.task import Task
 from toontown.toonbase.ToontownGlobals import *
 from toontown.toonbase import TTLocalizer
 from toontown.parties import PartyGlobals
@@ -18,27 +19,60 @@ class FireworkShowMixin:
         self.startDelay = startDelay
         self.timestamp = None
         self.fireworkShow = None
+        self.showMusic = None
+        self._retryTaskName = None
+        self._retryCount = 0
         self.eventId = JULY4_FIREWORKS
         self.accept('MusicEnabled', self.startMusic)
         return
 
+    def __cancelRetry(self):
+        if self._retryTaskName:
+            taskMgr.remove(self._retryTaskName)
+            self._retryTaskName = None
+
+    def __stopPlaygroundMusic(self):
+        ldr = self.getLoader()
+        music = getattr(ldr, 'music', None) if ldr is not None else None
+        if music is not None:
+            music.stop()
+
+    def __restorePlaygroundMusic(self):
+        ldr = self.getLoader()
+        music = getattr(ldr, 'music', None) if ldr is not None else None
+        if music is not None:
+            base.playMusic(music, 1, 1, 0.8)
+
+    def __startShowMusic(self, offset):
+        if self.showMusic is not None:
+            base.playMusic(self.showMusic, 0, 1, 0.8, max(0, offset))
+
+    def __stopShowMusic(self):
+        if self.showMusic is not None:
+            self.showMusic.stop()
+
     def disable(self):
+        self.__cancelRetry()
         if self.currentShow:
             self.currentShow.pause()
             self.currentShow = None
-            if base.cr.config.GetBool('want-old-fireworks', 0):
+            if base.config.GetBool('want-old-fireworks', 0):
                 ivalMgr.finishIntervalsMatching('shootFirework*')
             else:
                 self.destroyFireworkShow()
+        self.__stopShowMusic()
         from toontown.hood import DDHood
-        if isinstance(self.getHood(), DDHood.DDHood):
-            self.getHood().whiteFogColor = Vec4(0.8, 0.8, 0.8, 1)
+        hood = self.getHood()
+        if isinstance(hood, DDHood.DDHood):
+            hood.whiteFogColor = Vec4(0.8, 0.8, 0.8, 1)
         self.restoreCameraLens()
-        if hasattr(self.getHood(), 'loader'):
-            self.getGeom().clearColorScale()
-        if hasattr(self.getHood(), 'sky'):
-            self.getSky().show()
-            self.getSky().clearColorScale()
+        geom = self.getGeom()
+        if geom is not None:
+            geom.clearColorScale()
+        sky = self.getSky()
+        if sky is not None:
+            sky.show()
+            sky.clearColorScale()
         if hasattr(base, 'localAvatar') and base.localAvatar:
             base.localAvatar.clearColorScale()
         base.setBackgroundColor(DefaultBackgroundColor)
@@ -46,16 +80,17 @@ class FireworkShowMixin:
         return
 
     def startMusic(self):
-        if self.timestamp:
-            self.getLoader().music.stop()
+        if self.timestamp and self.showMusic is not None:
+            self.__stopPlaygroundMusic()
             t = globalClockDelta.localElapsedTime(self.timestamp) - self.startDelay
-            base.playMusic(self.showMusic, 0, 1, 0.8, max(0, t))
+            self.__startShowMusic(t)
 
     def shootFirework(self, x, y, z, style, color1, color2):
         amp = 5
         Fireworks.shootFirework(style, x, y, z, color1, color2, amp)
 
     def startShow(self, eventId, style, timestamp, root = render):
+        self.__cancelRetry()
         t = globalClockDelta.localElapsedTime(timestamp) - self.startDelay
         self.timestamp = timestamp
         self.showMusic = None
@@ -67,13 +102,32 @@ class FireworkShowMixin:
         else:
             self.createFireworkShow()
             if t > self.fireworkShow.getShowDuration():
+                self.destroyFireworkShow()
                 return
+            if not self.__checkHoodValidity() or self.getSky() is None:
+                self.destroyFireworkShow()
+                if self._retryCount < 20:
+                    self._retryCount += 1
+                    self._retryTaskName = 'fireworkShowRetry-%d' % id(self)
+                    taskMgr.doMethodLater(0.5, self.__retryStartShow, self._retryTaskName, extraArgs=[eventId, style, timestamp, root], appendTask=True)
+                else:
+                    self.notify.warning('Giving up on firework show %s: hood/sky never became ready' % eventId)
+                return
+            self._retryCount = 0
             preShow = self.preShow(eventId, t)
             postShow = self.postShow(eventId)
+            if preShow is None or postShow is None:
+                self.destroyFireworkShow()
+                return
             beginFireworkShow = Func(self.beginFireworkShow, max(0, t), root)
             self.currentShow = Sequence(preShow, beginFireworkShow, Wait(max(0, self.fireworkShow.getShowDuration() - max(0, t))), postShow)
             self.currentShow.start()
         return
+
+    def __retryStartShow(self, eventId, style, timestamp, root, task):
+        self._retryTaskName = None
+        self.startShow(eventId, style, timestamp, root)
+        return Task.done
 
     def preShow(self, eventId, startT):
         if eventId == JULY4_FIREWORKS:
@@ -100,7 +154,8 @@ class FireworkShowMixin:
             FireworkShowMixin.notify.warning('Invalid fireworks event ID: %d' % eventId)
             return None
         self.showMusic = loader.loadMusic(musicFile)
-        self.showMusic.setVolume(1)
+        if self.showMusic is not None:
+            self.showMusic.setVolume(1)
 
         def __lightDecorationOn__():
             place = base.cr.playGame.getPlace()
@@ -118,17 +173,21 @@ class FireworkShowMixin:
             elif not self.__checkHoodValidity():
                 return
             else:
-                place.loader.hood.halloweenLights = list(base.cr.playGame.hood.loader.geom.findAllMatches('**/*light*'))
-                place.loader.hood.halloweenLights.extend(list(base.cr.playGame.hood.loader.geom.findAllMatches('**/*lamp*')))
-                for light in base.cr.playGame.hood.halloweenLights:
+                hood = self.getHood()
+                geom = self.getGeom()
+                hood.halloweenLights = list(geom.findAllMatches('**/*light*'))
+                hood.halloweenLights.extend(list(geom.findAllMatches('**/*lamp*')))
+                for light in hood.halloweenLights:
                     light.setColorScaleOff(0)
 
             if self.fireworkShow and not self.fireworkShow.isEmpty():
                 self.fireworkShow.setColorScaleOff(0)
             return
 
-        if self.__checkHoodValidity() and hasattr(base.cr.playGame, 'hood') and base.cr.playGame.hood and hasattr(base.cr.playGame.hood, 'sky') and base.cr.playGame.hood.sky:
-            preShow = Sequence(Func(base.localAvatar.setSystemMessage, 0, startMessage), Parallel(LerpColorScaleInterval(base.cr.playGame.hood.sky, 2.5, Vec4(0.0, 0.0, 0.0, 1.0)), LerpColorScaleInterval(base.cr.playGame.hood.loader.geom, 2.5, Vec4(0.25, 0.25, 0.35, 1)), LerpColorScaleInterval(base.localAvatar, 2.5, Vec4(0.85, 0.85, 0.85, 1)), Func(__lightDecorationOn__)), Func(base.setBackgroundColor, Vec4(0, 0, 0, 1)), Func(self.__checkDDFog), Func(base.camLens.setFar, 1000.0), Func(base.cr.playGame.hood.sky.hide), Func(base.localAvatar.setSystemMessage, 0, instructionMessage), Func(self.getLoader().music.stop), Wait(2.0), Func(base.playMusic, self.showMusic, 0, 1, 0.8, max(0, startT)))
+        sky = self.getSky()
+        geom = self.getGeom()
+        if self.__checkHoodValidity() and sky is not None and geom is not None:
+            preShow = Sequence(Func(base.localAvatar.setSystemMessage, 0, startMessage), Parallel(LerpColorScaleInterval(sky, 2.5, Vec4(0.0, 0.0, 0.0, 1.0)), LerpColorScaleInterval(geom, 2.5, Vec4(0.25, 0.25, 0.35, 1)), LerpColorScaleInterval(base.localAvatar, 2.5, Vec4(0.85, 0.85, 0.85, 1)), Func(__lightDecorationOn__)), Func(base.setBackgroundColor, Vec4(0, 0, 0, 1)), Func(self.__checkDDFog), Func(base.camLens.setFar, 1000.0), Func(sky.hide), Func(base.localAvatar.setSystemMessage, 0, instructionMessage), Func(self.__stopPlaygroundMusic), Wait(2.0), Func(self.__startShowMusic, startT))
             return preShow
         return None
 
@@ -154,11 +213,14 @@ class FireworkShowMixin:
         else:
             FireworkShowMixin.notify.warning('Invalid fireworks event ID: %d' % eventId)
             return None
-        if self.__checkHoodValidity() and hasattr(base.cr.playGame.hood, 'sky') and base.cr.playGame.hood.sky:
-            postShow = Sequence(Func(base.cr.playGame.hood.sky.show), Parallel(LerpColorScaleInterval(base.cr.playGame.hood.sky, 2.5, Vec4(1, 1, 1, 1)), LerpColorScaleInterval(base.cr.playGame.hood.loader.geom, 2.5, Vec4(1, 1, 1, 1)), LerpColorScaleInterval(base.localAvatar, 2.5, Vec4(1, 1, 1, 1))), Func(self.__restoreDDFog), Func(self.restoreCameraLens), Func(base.setBackgroundColor, DefaultBackgroundColor), Func(self.showMusic.stop), Func(base.localAvatar.setSystemMessage, 0, endMessage))
-        if self.restorePlaygroundMusic:
+        postShow = None
+        sky = self.getSky()
+        geom = self.getGeom()
+        if self.__checkHoodValidity() and sky is not None and geom is not None:
+            postShow = Sequence(Func(sky.show), Parallel(LerpColorScaleInterval(sky, 2.5, Vec4(1, 1, 1, 1)), LerpColorScaleInterval(geom, 2.5, Vec4(1, 1, 1, 1)), LerpColorScaleInterval(base.localAvatar, 2.5, Vec4(1, 1, 1, 1))), Func(self.__restoreDDFog), Func(self.restoreCameraLens), Func(base.setBackgroundColor, DefaultBackgroundColor), Func(self.__stopShowMusic), Func(base.localAvatar.setSystemMessage, 0, endMessage))
+        if postShow is not None and self.restorePlaygroundMusic:
             postShow.append(Wait(2.0))
-            postShow.append(Func(base.playMusic, self.getLoader().music, 1, 1, 0.8))
+            postShow.append(Func(self.__restorePlaygroundMusic))
         return postShow
 
     def createFireworkShow(self):
@@ -212,6 +274,8 @@ class FireworkShowMixin:
             FireworkShowMixin.notify.warning('could not find firework show: index: %s' % index)
             return
         preShow = self.preShow(eventId, startT)
+        if preShow is None:
+            return None
         mainShow = Sequence()
         currentT = skyTransitionDuration + preShowPauseDuration
         for effect in show:
@@ -223,6 +287,8 @@ class FireworkShowMixin:
                 mainShow.append(Func(Fireworks.shootFirework, style, x, y, z, colorIndex1, colorIndex2, amp))
 
         postShow = self.postShow(eventId)
+        if postShow is None:
+            return None
         return Sequence(preShow, mainShow, postShow)
 
     def clearMyColorScales(self):
@@ -231,26 +297,30 @@ class FireworkShowMixin:
         if self.getSky() and not self.getSky().isEmpty():
             self.getSky().clearColorScale()
 
-    def getLoader(self):
-        if base.cr.playGame.hood != None:
-            return base.cr.playGame.hood.loader
-        return
-
     def getHood(self):
-        if base.cr.playGame.hood != None:
+        if hasattr(base, 'cr') and base.cr and hasattr(base.cr, 'playGame') and base.cr.playGame:
             return base.cr.playGame.hood
-        return
+        return None
+
+    def getLoader(self):
+        hood = self.getHood()
+        ldr = getattr(hood, 'loader', None) if hood is not None else None
+        if ldr is not None and not isinstance(ldr, str):
+            return ldr
+        return None
 
     def getGeom(self):
-        loader = self.getLoader()
-        if loader:
-            return loader.geom
+        ldr = self.getLoader()
+        geom = getattr(ldr, 'geom', None) if ldr is not None else None
+        if geom is not None and not geom.isEmpty():
+            return geom
         return None
 
     def getSky(self):
         hood = self.getHood()
-        if hood:
-            return hood.sky
+        sky = getattr(hood, 'sky', None) if hood is not None else None
+        if sky is not None and not sky.isEmpty():
+            return sky
         return None
 
     def __checkDDFog(self):
@@ -276,7 +346,4 @@ class FireworkShowMixin:
             return False
 
     def __checkHoodValidity(self):
-        if hasattr(base.cr.playGame, 'hood') and base.cr.playGame.hood and hasattr(base.cr.playGame.hood, 'loader') and base.cr.playGame.hood.loader and hasattr(base.cr.playGame.hood.loader, 'geom') and base.cr.playGame.hood.loader.geom:
-            return True
-        else:
-            return False
+        return self.getGeom() is not None
