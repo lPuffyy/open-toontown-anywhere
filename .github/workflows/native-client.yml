@@ -149,6 +149,9 @@ jobs:
             VERSION=$(python -c "import native; print(native.CLIENT_VERSION)")
             LTO="${{ inputs.lto && 'yes' || 'no' }}"
           fi
+          # GCC LTO with lld on linux-arm64 passes an unsupported --format value,
+          # so that target uses lld without LTO (needed for R_AARCH64_CALL26 thunks).
+          if [ "${{ matrix.plat }}" = "linux-arm64" ]; then LTO="no"; fi
           SIGN_ARG=""
           if [ -n "$TTA_UPDATE_KEY" ]; then
             printf '%s' "$TTA_UPDATE_KEY" > "$RUNNER_TEMP/update.key"
