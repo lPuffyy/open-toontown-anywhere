@@ -21,7 +21,8 @@ class ChatAgentUD(DistributedObjectGlobalUD):
                 self.notifyBlocked(avId, seconds)
                 return
             dclass = self.air.dclassesByName['DistributedToonUD']
-            self.air.send(dclass.aiFormatUpdate('setTalk', avId, avId, self.air.ourChannel, [avId, 0, '', text, [], 0]))
+            from otp.distributed.OTPDCHelpers import otpAiFormatUpdate
+            self.air.send(otpAiFormatUpdate(dclass, 'setTalk', avId, avId, self.air.ourChannel, [avId, 0, '', text, [], 0]))
         except Exception:
             self.notify.warning('could not pass on a chat message from %s: %s' % (avId, traceback.format_exc()))
 
@@ -48,8 +49,9 @@ class ChatAgentUD(DistributedObjectGlobalUD):
                     self.sendUpdateToAvatarId(friendId, 'trueFriendTalk', [avId, typed])
             if shown:
                 dclass = self.air.dclassesByName['DistributedToonUD']
-                self.air.send(dclass.aiFormatUpdate('setTalk', avId, avId, self.air.ourChannel,
-                                                    [avId, 0, '', shown, [], 1 if sentTrueFriend else 0]))
+                from otp.distributed.OTPDCHelpers import otpAiFormatUpdate
+                self.air.send(otpAiFormatUpdate(dclass, 'setTalk', avId, avId, self.air.ourChannel,
+                                                [avId, 0, '', shown, [], 1 if sentTrueFriend else 0]))
         except Exception:
             self.notify.warning('could not pass on a chat message from %s: %s' % (avId, traceback.format_exc()))
 
@@ -61,5 +63,6 @@ class ChatAgentUD(DistributedObjectGlobalUD):
         # Whispers have no public echo; notify only the sending Toon's owner.
         dclass = self.air.dclassesByName['DistributedToonUD']
         channel = self.GetPuppetConnectionChannel(avId)
-        self.air.send(dclass.aiFormatUpdate('setSystemMessage', avId, channel, self.air.ourChannel,
-                                            [0, blockedMessage(seconds)]))
+        from otp.distributed.OTPDCHelpers import otpAiFormatUpdate
+        self.air.send(otpAiFormatUpdate(dclass, 'setSystemMessage', avId, channel, self.air.ourChannel,
+                                        [0, blockedMessage(seconds)]))

@@ -411,8 +411,14 @@ class ClientRepository(ClientRepositoryBase):
 
     def sendUpdate(self, distObj, fieldName, args):
         """ Sends a normal update for a single field. """
-        dg = distObj.dclass.clientFormatUpdate(
-            fieldName, distObj.doId, args)
+        from panda3d.core import ConfigVariableBool
+        if ConfigVariableBool('astron-support', True):
+            dg = distObj.dclass.clientFormatUpdate(
+                fieldName, distObj.doId, args)
+        else:
+            from otp.distributed.OTPDCHelpers import otpClientFormatUpdate
+            dg = otpClientFormatUpdate(
+                distObj.dclass, fieldName, distObj.doId, args)
         self.send(dg)
 
     def sendUpdateToChannel(self, distObj, channelId, fieldName, args):
@@ -424,8 +430,14 @@ class ClientRepository(ClientRepositoryBase):
         indicated client only.  The field must be marked clsend or
         p2p, and may not be marked broadcast. """
 
-        datagram = distObj.dclass.clientFormatUpdate(
-            fieldName, distObj.doId, args)
+        from panda3d.core import ConfigVariableBool
+        if ConfigVariableBool('astron-support', True):
+            datagram = distObj.dclass.clientFormatUpdate(
+                fieldName, distObj.doId, args)
+        else:
+            from otp.distributed.OTPDCHelpers import otpClientFormatUpdate
+            datagram = otpClientFormatUpdate(
+                distObj.dclass, fieldName, distObj.doId, args)
         dgi = PyDatagramIterator(datagram)
 
         # Reformat the packed datagram to change the message type and

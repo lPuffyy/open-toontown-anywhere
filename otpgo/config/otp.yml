@@ -4,8 +4,8 @@ daemon:
 general:
     eventlogger: 127.0.0.1:7197
     dc_files:
-        - ../../etc/otp.dc
-        - ../../etc/toon.dc
+        - ../etc/otp.dc
+        - ../etc/toon.dc
 
 messagedirector:
     bind: 127.0.0.1:7199

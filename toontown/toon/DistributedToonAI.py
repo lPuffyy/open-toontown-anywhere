@@ -254,20 +254,20 @@ class DistributedToonAI(DistributedPlayerAI.DistributedPlayerAI, DistributedSmoo
             if self.getAccessLevel() <= OTPGlobals.AccessLevelName2Int.get('NO_ACCESS', 0) and self.isGM():
                 self.b_setGM(0)
             messenger.send('avatarEntered', [self])
-            almDclass = self.air.dclassesByName.get('AstronLoginManager')
-            if almDclass is not None:
-                dg = almDclass.aiFormatUpdate(
-                    'setAvatarDistrict',
-                    OTP_DO_ID_ASTRON_LOGIN_MANAGER,
-                    OTP_DO_ID_ASTRON_LOGIN_MANAGER,
-                    self.air.ourChannel,
-                    [self.doId, self.air.districtId],
-                )
-                self.air.send(dg)
+            if __astron__:
+                almDclass = self.air.dclassesByName.get('AstronLoginManager')
+                if almDclass is not None:
+                    dg = almDclass.aiFormatUpdate(
+                        'setAvatarDistrict',
+                        OTP_DO_ID_ASTRON_LOGIN_MANAGER,
+                        OTP_DO_ID_ASTRON_LOGIN_MANAGER,
+                        self.air.ourChannel,
+                        [self.doId, self.air.districtId],
+                    )
+                    self.air.send(dg)
             if os.path.exists('/ot/data/cog_takeover_messages.json'):
                 taskMgr.doMethodLater(8.0, self.__showTakeoverResult, self.uniqueName('takeoverResult'))
-            if __astron__:
-                self.sendUpdate('setDefaultShard', [self.air.districtId])
+            self.sendUpdate('setDefaultShard', [self.air.districtId])
             try:
                 self.sendFriendDetails()
                 self.notifyFriendsOnline(1)
@@ -293,31 +293,30 @@ class DistributedToonAI(DistributedPlayerAI.DistributedPlayerAI, DistributedSmoo
         if self.isPlayerControlled():
             self.d_setHatEarMode()
 
-    if __astron__:
-        def setLocation(self, parentId, zoneId):
-            DistributedPlayerAI.DistributedPlayerAI.setLocation(self, parentId, zoneId)
-            if self.isPlayerControlled():
-                if 100 <= zoneId < ToontownGlobals.DynamicZonesBegin:
-                    hood = ZoneUtil.getHoodId(zoneId)
-                    self.sendUpdate('setLastHood', [hood])
-                    self.setDefaultZone(hood)
-                    self.sendUpdate('setDefaultZone', [hood])
+    def setLocation(self, parentId, zoneId):
+        DistributedPlayerAI.DistributedPlayerAI.setLocation(self, parentId, zoneId)
+        if self.isPlayerControlled():
+            if 100 <= zoneId < ToontownGlobals.DynamicZonesBegin:
+                hood = ZoneUtil.getHoodId(zoneId)
+                self.sendUpdate('setLastHood', [hood])
+                self.setDefaultZone(hood)
+                self.sendUpdate('setDefaultZone', [hood])
 
-                    canonicalZoneId = ZoneUtil.getCanonicalZoneId(zoneId)
-                    canonicalHood = ZoneUtil.getHoodId(canonicalZoneId)
-                    hoodsVisited = list(self.getHoodsVisited())
-                    if canonicalHood not in hoodsVisited:
-                        hoodsVisited.append(canonicalHood)
-                        self.b_setHoodsVisited(hoodsVisited)
+                canonicalZoneId = ZoneUtil.getCanonicalZoneId(zoneId)
+                canonicalHood = ZoneUtil.getHoodId(canonicalZoneId)
+                hoodsVisited = list(self.getHoodsVisited())
+                if canonicalHood not in hoodsVisited:
+                    hoodsVisited.append(canonicalHood)
+                    self.b_setHoodsVisited(hoodsVisited)
 
-                    if canonicalZoneId == ToontownGlobals.OutdoorZone:
-                        self.addTeleportAccess(ToontownGlobals.OutdoorZone)
+                if canonicalZoneId == ToontownGlobals.OutdoorZone:
+                    self.addTeleportAccess(ToontownGlobals.OutdoorZone)
 
-                    if canonicalZoneId == ToontownGlobals.SpeedwayPark:
-                        teleportAccess = self.getTeleportAccess()
-                        if ToontownGlobals.SpeedwayPark not in teleportAccess:
-                            teleportAccess.append(ToontownGlobals.SpeedwayPark)
-                            self.b_setTeleportAccess(teleportAccess)
+                if canonicalZoneId == ToontownGlobals.SpeedwayPark:
+                    teleportAccess = self.getTeleportAccess()
+                    if ToontownGlobals.SpeedwayPark not in teleportAccess:
+                        teleportAccess.append(ToontownGlobals.SpeedwayPark)
+                        self.b_setTeleportAccess(teleportAccess)
 
     def sendDeleteEvent(self):
         if simbase.wantPets:
@@ -4552,7 +4551,8 @@ class DistributedToonAI(DistributedPlayerAI.DistributedPlayerAI, DistributedSmoo
         if fromAvId == 0:
             return
         self.air.teleportRegistrar.registerValidTeleport(toAvId, available, shardId, hoodId, zoneId, fromAvId)
-        dg = self.dclass.aiFormatUpdate('teleportResponse', fromAvId, fromAvId, self.doId, [toAvId,
+        from otp.distributed.OTPDCHelpers import otpAiFormatUpdate
+        dg = otpAiFormatUpdate(self.dclass, 'teleportResponse', fromAvId, fromAvId, self.doId, [toAvId,
          available,
          shardId,
          hoodId,

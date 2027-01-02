@@ -380,12 +380,20 @@ class DistributedObjectUD(DistributedObjectBase):
 
     def sendGenerateWithRequired(self, repository, parentId, zoneId, optionalFields=[]):
         assert self.notify.debugStateCall(self)
-        dg = self.dclass.aiFormatGenerate(
-            self, self.doId, parentId, zoneId,
-            #repository.serverId,
-            self.generateTargetChannel(repository),
-            repository.ourChannel,
-            optionalFields)
+        if ConfigVariableBool('astron-support', True):
+            dg = self.dclass.aiFormatGenerate(
+                self, self.doId, parentId, zoneId,
+                #repository.serverId,
+                self.generateTargetChannel(repository),
+                repository.ourChannel,
+                optionalFields)
+        else:
+            from otp.distributed.OTPDCHelpers import otpAiFormatGenerate
+            dg = otpAiFormatGenerate(
+                self.dclass, self, self.doId, parentId, zoneId,
+                self.generateTargetChannel(repository),
+                repository.ourChannel,
+                optionalFields)
         repository.send(dg)
 
     def initFromServerResponse(self, valDict):

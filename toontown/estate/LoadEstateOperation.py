@@ -286,7 +286,8 @@ class LoadEstateOperation(DirectObject):
         # DistributedEstateAI for us in the estate zone and fires its
         # generate event.
         self.acceptOnce('generate-%d' % self.estateId, self.__handleEstateGenerated)
-        self.air.sendActivate(self.estateId, self.air.districtId, self.zoneId)
+        self.air.sendActivate(self.estateId, self.air.districtId, self.zoneId,
+                              dclass=self.air.dclassesByName['DistributedEstateAI'])
 
     def __handleEstateGenerated(self, estate):
         self.estate = estate

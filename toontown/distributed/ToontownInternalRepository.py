@@ -23,7 +23,8 @@ class ToontownInternalRepository(OTPInternalRepository):
         if field is None:
             self.notify.warning('createDgUpdateToDoId: no field %s.%s' % (dcName, fieldName))
             return None
-        return field.aiFormatUpdate(doId, channelId or doId, self.ourChannel, args)
+        from otp.distributed.OTPDCHelpers import otpAiFormatUpdate
+        return otpAiFormatUpdate(field, doId, channelId or doId, self.ourChannel, args)
 
     def sendUpdateToDoId(self, dcName, fieldName, doId, args, channelId=None):
         dg = self.createDgUpdateToDoId(dcName, fieldName, doId, args, channelId)

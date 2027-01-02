@@ -20,6 +20,7 @@ default-model-extension .bam
 vfs-case-sensitive 0
 
 # Server Settings
+astron-support #f
 server-version sv1.0.47.38
 server-failover 80 443
 tt-specific-login 1

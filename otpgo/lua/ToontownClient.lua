@@ -157,6 +157,10 @@ function receiveDatagram(client, dgi)
         handleCreateAvatar(client, dgi)
     elseif msgType == CLIENT_SET_NAME_PATTERN then
         handleSetNamePattern(client, dgi)
+    elseif msgType == CLIENT_SET_WISHNAME then
+        handleSetWishname(client, dgi)
+    elseif msgType == CLIENT_SET_WISHNAME_CLEAR then
+        handleSetWishnameClear(client, dgi)
     elseif msgType == CLIENT_SET_AVATAR then
         handleSetAvatar(client, dgi)
     elseif msgType == CLIENT_GET_FRIEND_LIST then
@@ -618,6 +622,110 @@ function handleSetNamePattern(client, dgi)
     resp:addUint8(0)
 
     client:sendDatagram(resp)
+end
+
+function handleSetWishname(client, dgi)
+    local userTable = client:userTable()
+    local avId = dgi:readUint32()
+    local name = dgi:readString()
+    name = string.gsub(name, "^%s*(.-)%s*$", "%1")
+
+    local resp = datagram:new()
+    resp:addUint16(CLIENT_SET_WISHNAME_RESP)
+    resp:addUint32(avId)
+
+    if string.len(name) < 2 or string.len(name) > 40 then
+        resp:addUint16(0)
+        resp:addString("")
+        resp:addString("")
+        resp:addString(name)
+        client:sendDatagram(resp)
+        return
+    end
+
+    if avId == 0 then
+        -- Pre-check during Make-a-Toon before avatar creation.
+        if AUTH_VERIFY_URL ~= "" then
+            resp:addUint16(0)
+            resp:addString(name)  -- pendingname
+            resp:addString("")
+            resp:addString("")
+        else
+            resp:addUint16(0)
+            resp:addString("")
+            resp:addString(name)  -- approvedname in local dev
+            resp:addString("")
+        end
+        client:sendDatagram(resp)
+        return
+    end
+
+    if not checkIsAvInList(avId, userTable.avatars) then
+        client:sendDisconnect(CLIENT_DISCONNECT_GENERIC, string.format("Avatar %d not in list.", avId), true)
+        return
+    end
+
+    if AUTH_VERIFY_URL ~= "" then
+        -- Production: queue for moderator review in /ot/data/mod/names/waiting/
+        local json = require("json")
+        local f = io.open(string.format("/ot/data/mod/names/waiting/%d.json", avId), "w")
+        if f then
+            local enc = json.new_encoder(f)
+            enc:encode({ avId = avId, name = name, account = userTable.playToken, time = os.time() })
+            f:close()
+        end
+        client:setDatabaseValues(avId, "DistributedToon", {
+            WishNameState = {"PENDING"},
+            WishName = {name},
+        })
+        resp:addUint16(0)
+        resp:addString(name)  -- wishname (pending)
+        resp:addString("")
+        resp:addString("")
+    else
+        -- Local dev: approve immediately
+        client:setDatabaseValues(avId, "DistributedToon", {
+            WishNameState = {"LOCKED"},
+            WishName = {""},
+            setName = {name},
+        })
+        resp:addUint16(0)
+        resp:addString("")
+        resp:addString(name)  -- approvedname
+        resp:addString("")
+    end
+    client:sendDatagram(resp)
+end
+
+function handleSetWishnameClear(client, dgi)
+    local userTable = client:userTable()
+    local avId = dgi:readUint32()
+    local action = dgi:readUint8()  -- 1 = accept approved name, 0 = acknowledge rejected name
+
+    if not checkIsAvInList(avId, userTable.avatars) then
+        client:sendDisconnect(CLIENT_DISCONNECT_GENERIC, string.format("Avatar %d not in list.", avId), true)
+        return
+    end
+
+    client:getDatabaseValues(avId, "DistributedToon", {"WishNameState", "WishName"}, function (doId, success, fields)
+        if not success then
+            return
+        end
+        local state = fields.WishNameState and fields.WishNameState[1] or ""
+        local wish = fields.WishName and fields.WishName[1] or ""
+        if action == 1 and state == "APPROVED" and wish ~= "" then
+            client:setDatabaseValues(avId, "DistributedToon", {
+                setName = {wish},
+                WishNameState = {"LOCKED"},
+                WishName = {""},
+            })
+        elseif action == 0 and state == "REJECTED" then
+            client:setDatabaseValues(avId, "DistributedToon", {
+                WishNameState = {"OPEN"},
+                WishName = {""},
+            })
+        end
+    end)
 end
 
 function checkIsAvInList(avatarId, avatarList)

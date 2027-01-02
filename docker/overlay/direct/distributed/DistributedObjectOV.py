@@ -176,8 +176,14 @@ class DistributedObjectOV(DistributedObjectBase):
 
     def sendUpdate(self, fieldName, args = [], sendToId = None):
         if self.cr:
-            dg = self.dclass.clientFormatUpdate(
-                fieldName, sendToId or self.doId, args)
+            from panda3d.core import ConfigVariableBool
+            if ConfigVariableBool('astron-support', True):
+                dg = self.dclass.clientFormatUpdate(
+                    fieldName, sendToId or self.doId, args)
+            else:
+                from otp.distributed.OTPDCHelpers import otpClientFormatUpdate
+                dg = otpClientFormatUpdate(
+                    self.dclass, fieldName, sendToId or self.doId, args)
             self.cr.send(dg)
         else:
             self.notify.warning("sendUpdate failed, because self.cr is not set")

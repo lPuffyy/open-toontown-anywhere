@@ -15,9 +15,9 @@ from native.wsproxy import LocalWSProxy, derive_ws_url
 
 
 def _ensure_overlay_on_path():
-    """Prepend docker/overlay when running from a source checkout without installed Astron direct."""
+    """Prepend docker/overlay when running from a source checkout without installed overlay direct."""
     try:
-        import direct.distributed.AstronClientRepository  # noqa: F401
+        import direct.distributed.OTPNetMessenger  # noqa: F401
         return
     except ImportError:
         pass
