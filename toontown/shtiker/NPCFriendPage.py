@@ -18,8 +18,10 @@ class NPCFriendPage(ShtikerPage.ShtikerPage):
 
     def unload(self):
         ShtikerPage.ShtikerPage.unload(self)
+        if hasattr(self, 'friendPanel') and self.friendPanel is not None:
+            self.friendPanel.destroy()
+            del self.friendPanel
         del self.title
-        del self.friendPanel
 
     def updatePage(self):
         self.friendPanel.update(base.localAvatar.NPCFriendsDict, fCallable=0)
@@ -29,4 +31,5 @@ class NPCFriendPage(ShtikerPage.ShtikerPage):
         ShtikerPage.ShtikerPage.enter(self)
 
     def exit(self):
+        self.friendPanel.hideCardTooltip(force=True)
         ShtikerPage.ShtikerPage.exit(self)
