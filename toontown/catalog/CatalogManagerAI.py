@@ -199,7 +199,7 @@ class CatalogManagerAI(DistributedObjectAI):
             week += max(1, (now - nextTime) // WEEK_MINUTES + 1)
         monthly = self.generator.generateMonthlyCatalog(av, now)
         weekly = self.generator.generateWeeklyCatalog(av, week, monthly)
-        back = self.generator.generateBackCatalog(av, week, previousWeek, weekly)
+        back = self.generator.generateBackCatalog(av, week, previousWeek, weekly, now)
         av.b_setCatalog(monthly, weekly, back)
         av.b_setCatalogSchedule(week, now + WEEK_MINUTES)
         av.b_setCatalogNotify(ToontownGlobals.NewItems, av.mailboxNotify)

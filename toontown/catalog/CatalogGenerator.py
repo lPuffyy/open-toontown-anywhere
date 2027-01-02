@@ -81,6 +81,18 @@ class Sale:
         self.args = args
 
 
+# Sold in January and February, then on backorder until the end of April.
+SweetheartFurnishings = (CatalogFurnitureItem(185),
+ CatalogFurnitureItem(195),
+ CatalogFurnitureItem(496),
+ CatalogFurnitureItem(745),
+ CatalogFurnitureItem(1065),
+ CatalogFurnitureItem(1085),
+ CatalogFurnitureItem(1270),
+ CatalogFurnitureItem(1685),
+ CatalogFurnitureItem(1687),
+ CatalogFurnitureItem(1705),
+ CatalogWindowItem(140))
 MonthlySchedule = ((1,
   1,
   12,
@@ -120,6 +132,20 @@ MonthlySchedule = ((1,
    CatalogFurnitureItem(280),
    CatalogClothingItem(1821, 0),
    CatalogClothingItem(1822, 0))),
+ (1,
+  1,
+  2,
+  28,
+  SweetheartFurnishings),
+ (1,
+  1,
+  2,
+  28,
+  # Denim shorts and baseball tees
+  (CatalogClothingItem(1824, 0),
+   CatalogClothingItem(1826, 0),
+   CatalogClothingItem(1827, 0),
+   CatalogClothingItem(1828, 0))),
  (7,
   1,
   8,
@@ -826,6 +852,14 @@ MonthlySchedule = ((1,
    CatalogAccessoryItem(173),
    CatalogAccessoryItem(328),
    CatalogAccessoryItem(329))))
+# Items on backorder between two dates, in the same format as MonthlySchedule.
+# They leave the back catalog with the first Cattlelog issued after the end date.
+# The start is February 29, so that no day of a leap year is left out.
+BackorderSchedule = ((2,
+  29,
+  4,
+  30,
+  SweetheartFurnishings),)
 WeeklySchedule = ((100,
   (5, 2000),
   3000,
@@ -1524,6 +1558,7 @@ class CatalogGenerator:
 
     def __init__(self):
         self.__itemLists = {}
+        self.__backorderItemLists = {}
         self.__releasedItemLists = {}
 
     def getReleasedCatalogList(self, weekStart):
@@ -1533,7 +1568,7 @@ class CatalogGenerator:
 
     def generateMonthlyCatalog(self, avatar, weekStart):
         dayNumber = int(weekStart / (24 * 60))
-        itemLists = self.__getMonthlyItemLists(dayNumber, weekStart)
+        itemLists = self.__getDatedItemLists(MonthlySchedule, self.__itemLists, dayNumber, weekStart)
         monthlyCatalog = CatalogItemList.CatalogItemList()
         for list in itemLists:
             saleItem = 0
@@ -1575,9 +1610,14 @@ class CatalogGenerator:
         self.notify.debug('Generated catalog: %s' % weeklyCatalog)
         return weeklyCatalog
 
-    def generateBackCatalog(self, avatar, week, previousWeek, weeklyCatalog):
+    def generateBackCatalog(self, avatar, week, previousWeek, weeklyCatalog, weekStart):
         backCatalog = CatalogItemList.CatalogItemList()
         lastBackCatalog = avatar.backCatalog[:]
+        for scheduled in BackorderSchedule:
+            for item in scheduled[-1]:
+                while item in lastBackCatalog:
+                    lastBackCatalog.remove(item)
+
         thisWeek = min(len(WeeklySchedule), week - 1)
         lastWeek = min(len(WeeklySchedule), previousWeek)
         for week in range(thisWeek, lastWeek, -1):
@@ -1592,6 +1632,11 @@ class CatalogGenerator:
             self.notify.debug('Adding current items from week %s to back catalog' % previousWeek)
             for item in avatar.weeklyCatalog:
                 item.putInBackCatalog(backCatalog, lastBackCatalog)
+
+        dayNumber = int(weekStart / (24 * 60))
+        for list in self.__getDatedItemLists(BackorderSchedule, self.__backorderItemLists, dayNumber, weekStart):
+            for item in list:
+                backCatalog += self.__selectItem(avatar, item, [])
 
         backCatalog += lastBackCatalog
         for item in weeklyCatalog:
@@ -1632,8 +1677,8 @@ class CatalogGenerator:
         self.__releasedItemLists[dayNumber] = itemLists
         return itemLists
 
-    def __getMonthlyItemLists(self, dayNumber, weekStart):
-        itemLists = self.__itemLists.get(dayNumber)
+    def __getDatedItemLists(self, schedule, cache, dayNumber, weekStart):
+        itemLists = cache.get(dayNumber)
         if itemLists != None:
             return itemLists
         testDaysAhead = simbase.config.GetInt('test-server-holiday-days-ahead', 0)
@@ -1643,7 +1688,7 @@ class CatalogGenerator:
         day = nowtuple[2]
         self.notify.debug('Generating seasonal itemLists for %s/%s.' % (month, day))
         itemLists = []
-        for monthlyItems in MonthlySchedule:
+        for monthlyItems in schedule:
             startMM = monthlyItems[0]
             startDD = monthlyItems[1]
             endMM = monthlyItems[2]
@@ -1664,7 +1709,7 @@ class CatalogGenerator:
             elif pastStart and beforeEnd:
                 itemLists.append(list)
 
-        self.__itemLists[dayNumber] = itemLists
+        cache[dayNumber] = itemLists
         return itemLists
 
     def __selectItem(self, avatar, item, duplicateItems, saleItem = 0):

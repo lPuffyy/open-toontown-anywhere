@@ -18,7 +18,10 @@ WindowViewTypes = {10: ('phase_5.5/models/estate/Garden1', 900, None),
  100: ('phase_5.5/models/estate/SnowView', 900, None),
  110: ('phase_5.5/models/estate/FarmView', 900, None),
  120: ('phase_5.5/models/estate/IndianView', 900, None),
- 130: ('phase_5.5/models/estate/WesternMainStreetView', 900, None)}
+ 130: ('phase_5.5/models/estate/WesternMainStreetView', 900, None),
+ 140: ('phase_5.5/models/estate/cottonCandyPalaceView', 900, None)}
+# Window views that cost the same on backorder: CatalogBackorderMarkup is not applied.
+UnmarkedBackorderWindows = (140,)
 
 class CatalogWindowItem(CatalogAtticItem.CatalogAtticItem):
 
@@ -51,18 +54,13 @@ class CatalogWindowItem(CatalogAtticItem.CatalogAtticItem):
         model = self.loadModel()
         model.setDepthTest(1)
         model.setDepthWrite(1)
-        clipperLeft = PlaneNode('clipper')
-        clipperRight = PlaneNode('clipper')
-        clipperTop = PlaneNode('clipper')
-        clipperBottom = PlaneNode('clipper')
-        clipperLeft.setPlane(Plane(Vec3(1, 0, 0), Point3(-1, 0, 0)))
-        clipperRight.setPlane(Plane(Vec3(-1, 0, 0), Point3(1, 0, 0)))
-        clipperTop.setPlane(Plane(Vec3(0, 0, -1), Point3(0, 0, 1)))
-        clipperBottom.setPlane(Plane(Vec3(0, 0, 1), Point3(0, 0, -1)))
-        model.setClipPlane(frame.attachNewNode(clipperLeft))
-        model.setClipPlane(frame.attachNewNode(clipperRight))
-        model.setClipPlane(frame.attachNewNode(clipperTop))
-        model.setClipPlane(frame.attachNewNode(clipperBottom))
+        # A scissor, not clip planes: WebGL has no clip planes, so the whole view would show.
+        model.setScissor(frame, Point3(-1, 0, -1), Point3(1, 0, 1))
+        # A view may hold its own picture for the panel, hidden so a house never draws it.
+        preview = model.find('**/preview')
+        if not preview.isEmpty():
+            preview.show()
+            model.findAllMatches('**/outside').detach()
         bgName = WindowViewTypes[self.windowType][WVTSkyName]
         if bgName:
             bgNodePath = model.find('**/' + bgName)
@@ -95,6 +93,12 @@ class CatalogWindowItem(CatalogAtticItem.CatalogAtticItem):
 
     def getHashContents(self):
         return self.windowType
+
+    def getBackPrice(self):
+        if self.windowType in UnmarkedBackorderWindows:
+            return self.getCurrentPrice()
+        else:
+            return CatalogItem.CatalogItem.getBackPrice(self)
 
     def getBasePrice(self):
         return WindowViewTypes[self.windowType][WVTBasePrice]

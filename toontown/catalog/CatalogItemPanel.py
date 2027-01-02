@@ -84,7 +84,7 @@ class CatalogItemPanel(DirectFrame):
         self.typeLabel = DirectLabel(parent=self, relief=None, pos=(0, 0, 0.24), scale=TTLocalizer.CIPtypeLabel, text=self['item'].getTypeName(), text_fg=(0.95, 0.95, 0, 1), text_shadow=(0, 0, 0, 1), text_font=ToontownGlobals.getInterfaceFont(), text_wordwrap=CATALOG_PANEL_WORDWRAP)
         self.auxText = DirectLabel(parent=self, relief=None, scale=0.05, pos=(-0.2, 0, 0.16))
         self.auxText.setHpr(0, 0, -30)
-        self.nameLabel = DirectLabel(parent=self, relief=None, text=self['item'].getDisplayName(), text_fg=(0, 0, 0, 1), text_font=ToontownGlobals.getInterfaceFont(), text_scale=TTLocalizer.CIPnameLabel, text_wordwrap=CATALOG_PANEL_WORDWRAP + TTLocalizer.CIPwordwrapOffset)
+        self.nameLabel = DirectLabel(parent=self, relief=None, text=self.items[self.itemIndex].getDisplayName(), text_fg=(0, 0, 0, 1), text_font=ToontownGlobals.getInterfaceFont(), text_scale=TTLocalizer.CIPnameLabel, text_wordwrap=CATALOG_PANEL_WORDWRAP + TTLocalizer.CIPwordwrapOffset)
         if self['item'].getTypeCode() == CatalogItemTypes.CHAT_ITEM:
             self.nameLabel['text_wordwrap'] = CATALOG_PANEL_CHAT_WORDWRAP
             numRows = self.nameLabel.component('text0').textNode.getNumRows()
@@ -238,6 +238,8 @@ class CatalogItemPanel(DirectFrame):
             if hasattr(self, 'nameLabel'):
                 self.nameLabel['text'] = self.items[self.itemIndex].getDisplayName()
                 self['item'].gardenIndex = self.items[self.itemIndex].gardenIndex
+        elif hasattr(self, 'nameLabel'):
+            self.nameLabel['text'] = self.items[self.itemIndex].getDisplayName()
 
     def hideCurrentVariant(self):
         currentPic = self.variantPictures[self.itemIndex][0]
@@ -400,7 +402,7 @@ class CatalogItemPanel(DirectFrame):
                     message = TTLocalizer.CatalogVerifyPurchase % {'item': self['item'].getName(),
                      'price': self['item'].getPrice(self['type'])}
             else:
-                message = TTLocalizer.CatalogVerifyPurchase % {'item': self['item'].getName(),
+                message = TTLocalizer.CatalogVerifyPurchase % {'item': self.items[self.itemIndex].getName(),
                  'price': self['item'].getPrice(self['type'])}
         self.verify = TTDialog.TTGlobalDialog(doneEvent='verifyDone', message=message, style=TTDialog.TwoChoice)
         self.verify.show()
@@ -431,7 +433,7 @@ class CatalogItemPanel(DirectFrame):
             numFriends = len(base.localAvatar.friendsList) + len(base.cr.avList) - 1
             if numFriends > 0:
                 friendText = self.parentCatalogScreen.receiverName
-            message = TTLocalizer.CatalogVerifyGift % {'item': self['item'].getName(),
+            message = TTLocalizer.CatalogVerifyGift % {'item': self.items[self.itemIndex].getName(),
              'price': self['item'].getPrice(self['type']),
              'friend': friendText}
         self.verify = TTDialog.TTGlobalDialog(doneEvent='verifyGiftDone', message=message, style=TTDialog.TwoChoice)
