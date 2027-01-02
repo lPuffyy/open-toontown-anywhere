@@ -2247,6 +2247,7 @@ class OTPClientRepository(ClientRepositoryBase):
             datagram = PyDatagram()
             datagram.addUint16(CLIENT_DISCONNECT)
             self.send(datagram)
+            self.considerFlush()
             self.notify.info('Sent disconnect message to server')
             self.disconnect()
         self.stopHeartbeat()

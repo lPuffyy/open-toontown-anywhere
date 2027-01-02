@@ -1,6 +1,6 @@
 # Running the server in Docker
 
-This folder builds **one image that runs the whole Open Toontown server**: Astron (built from source), the UberDOG, three districts
+This folder builds **one image that runs the whole Open Toontown server**: OtpGo (built from source), the UberDOG, three districts
 (Toon Valley, Giggle Grove, Silly Meadow), a WebSocket bridge for the browser client, a small sign-in service, nginx, and nightly
 backups. It is the same system that runs [Toontown: Anywhere](https://github.com/lPuffyy/toontown-anywhere).
 
@@ -21,7 +21,7 @@ or build it yourself from the root of this repository:
 docker build -f docker/Dockerfile -t open-toontown-anywhere .
 ```
 
-(The first build compiles Astron and takes several minutes.)
+(The first build compiles OtpGo from Go source and takes a couple of minutes.)
 
 ## Run it
 
@@ -30,7 +30,7 @@ You need a folder of the game's resources with `phase_3`, `phase_4` and the rest
 ```
 docker run -d --name open-toontown --restart unless-stopped -p 7380:80 \
   -v /srv/ot/resources:/ot/src/resources:ro \
-  -v /srv/ot/databases:/ot/src/astron/databases \
+  -v /srv/ot/databases:/ot/src/otpgo/databases \
   -v /srv/ot/data:/ot/data \
   ghcr.io/lpuffyy/open-toontown-anywhere:latest
 ```
@@ -41,7 +41,7 @@ another). Each of `/srv/ot/data/logs/ai1.log` to `ai3.log` ends with `Done.` whe
 | Mount | What it holds |
 |---|---|
 | `/ot/src/resources` | **Required.** The game's resources. The container stops with a message if `phase_3` is missing. |
-| `/ot/src/astron/databases` | The toons and accounts (Astron's YAML database). Back this up. |
+| `/ot/src/otpgo/databases` | The toons and accounts (OtpGo's YAML database). Back this up. |
 | `/ot/data` | `users.json` (sign-ins), `logs/`, `backups/`. |
 | `/ot/web` | Optional. The browser client's page and download packs, if you serve them from this container. |
 
@@ -60,15 +60,15 @@ so it stops at the spinner with `ModuleNotFoundError: No module named 'tarfile'`
 ## Notes
 
 - **Players are ordinary.** `docker/live.prc` makes new accounts `NO_ACCESS`. To make someone staff, set `ACCESS_LEVEL` to
-  `SYSTEM_ADMIN` (or `ADMIN`, `DEVELOPER`, `MODERATOR`) in their account file under `astron/databases/astrondb`, while the server is stopped.
+  `SYSTEM_ADMIN` (or `ADMIN`, `DEVELOPER`, `MODERATOR`) in their account file under `otpgo/databases/otpdb`, while the server is stopped.
   Staff magic words are tiered across those four roles (`~help` lists what your role can use). Staff Toons automatically get a matching
   overhead icon and profile badge on login (`MODERATOR`: Resistance Fist / Community Staff, `DEVELOPER`: Whistle / Developer, `ADMIN` &
   `SYSTEM_ADMIN`: Whistle / Admin) without modifying their saved name; use `~gm` to toggle it off/on (undercover).
-- **Sign-in.** The sign-in service keeps `users.json` (salted PBKDF2-SHA256). The game connection itself trusts the name the page sends, so the
-  server should only be reachable through nginx, never by publishing Astron's ports. See the Toontown: Anywhere docs for this limitation.
+- **Sign-in.** The sign-in service keeps `users.json` (salted PBKDF2-SHA256) and verifies play tokens via loopback-only `POST /auth/verify`
+  (`TTA_AUTH_VERIFY_URL`). Never publish OtpGo's internal ports externally; only expose port **80** through nginx.
 - **What is inside.** Python 3.9, Panda3D 1.11 (a development wheel), the Python side of Panda3D 1.11 in `docker/overlay/direct`
-  (Panda3D's own files, with its license), our pure-Python replacement for the compiled `libotp` / `libtoontown` (`otpy/`), and Astron
-  built from <https://github.com/Astron/Astron> at the commit named in the Dockerfile.
+  (Panda3D's own files, with its license), our pure-Python replacement for the compiled `libotp` / `libtoontown` (`otpy/`), and OtpGo
+  built from <https://github.com/LittleToonCat/OtpGo> at the commit named in the Dockerfile.
 - **Optional Discord status.** If `/ot/data/discord_webhook` exists (one line, a webhook address), `docker/discord_status.py` keeps one message
   updated with the number of toons playing. It does nothing without that file.
 

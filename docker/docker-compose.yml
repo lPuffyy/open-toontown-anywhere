@@ -11,5 +11,5 @@ services:
       - "7380:80"
     volumes:
       - ./resources:/ot/src/resources:ro       # the game's resources (not included): phase_3, phase_4, ...
-      - ./databases:/ot/src/astron/databases
+      - ./databases:/ot/src/otpgo/databases
       - ./data:/ot/data
