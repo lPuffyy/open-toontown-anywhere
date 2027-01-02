@@ -250,8 +250,10 @@ def note_ip(name,ip):
         ips[k]=now
         for old in sorted(ips,key=ips.get)[:-6]: del ips[old]
         save(db)
-# the game's database (Astron's YAML files): accounts, their toons, and which account each toon belongs to
-GAMEDB="/ot/src/astron/databases"; GAMEDB_CACHE={"t":0,"v":None}
+# the game's database (OtpGo YAML files, with fallback to legacy Astron YAML): accounts, their toons, and which account each toon belongs to
+GAMEDB="/ot/src/otpgo/databases" if os.path.isdir("/ot/src/otpgo/databases/otpdb") else "/ot/src/astron/databases"
+GAMEDB_SUB="otpdb" if os.path.isdir("/ot/src/otpgo/databases/otpdb") else "astrondb"
+GAMEDB_CACHE={"t":0,"v":None}
 def yaml_value(v):
     v=v.strip()
     if v.startswith("(") and v.endswith(")"): v=v[1:-1]
@@ -275,11 +277,11 @@ def game_db():
     try: ids=json.load(open(os.path.join(GAMEDB,"accounts.json")))
     except Exception: ids={}
     for name,accId in ids.items():
-        a=yaml_fields(os.path.join(GAMEDB,"astrondb","%s.yaml"%accId))
+        a=yaml_fields(os.path.join(GAMEDB,GAMEDB_SUB,"%s.yaml"%accId))
         toons=[]
         for avId in re.findall(r"\d+",a.get("ACCOUNT_AV_SET","")):
             if avId=="0": continue
-            t=yaml_fields(os.path.join(GAMEDB,"astrondb","%s.yaml"%avId))
+            t=yaml_fields(os.path.join(GAMEDB,GAMEDB_SUB,"%s.yaml"%avId))
             if not t: continue
             owner[int(avId)]=name; names[int(avId)]=t.get("setName","")
             num=lambda k: int(t[k]) if t.get(k,"").lstrip("-").isdigit() else 0
@@ -911,6 +913,17 @@ class H(http.server.BaseHTTPRequestHandler):
             if err: return self.reply(403,err)
             note_ip(who,ip)
             return self.reply(200,"ok" if u.get("rec") else "setup",play_token(who,u))
+        if self.path=="/auth/verify":
+            # Internal loopback-only endpoint for OtpGo's ToontownClient.lua.
+            # Never trust X-Forwarded-For here; only accept direct loopback connections.
+            if self.client_address[0] not in ("127.0.0.1", "::1"):
+                return self.reply_json(403,{"ok":False,"reason":"Forbidden."})
+            who=play_user(body)
+            if not who:
+                return self.reply_json(403,{"ok":False,"reason":token_ban(body) or "Please sign in again."})
+            u=load()["users"].get(who) or {}
+            is_admin=bool(u.get("admin"))
+            return self.reply_json(200,{"ok":True,"account":who,"admin":is_admin,"accessLevel":"SYSTEM_ADMIN" if is_admin else "NO_ACCESS"})
         if self.path=="/auth/token":          # sign in again with the saved token instead of the password; hands back a fresh one
             who=play_user(body)
             if not who: return self.reply(403,token_ban(body) or "Please sign in again.")
