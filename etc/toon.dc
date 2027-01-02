@@ -2896,6 +2896,15 @@ dclass ToonPresence : DistributedObject {
   groupListRequest() airecv clsend;
   groupResult(uint8, uint8, uint32, uint32, uint32, uint32, uint32);
   groupList(uint32, uint32[], uint8[], string[], uint8[], uint8[], uint32[], uint32[], uint16[]);
+  requestMakeover(uint32, blob, uint8) airecv clsend;
+  makeoverResponse(uint32, uint8);
+  requestClientConfig() airecv clsend;
+  clientConfig(string[], uint8);
+  registerAvatarSession(uint32, uint32, uint32) airecv;
+  handleAvatarConnectionLost(uint32, uint32, uint32) airecv;
+  handleAvatarCleanDisconnect(uint32, uint32) airecv;
+  setAvatarDistrict(uint32, uint32) airecv;
+  handleDistrictDown(uint32) airecv;
 };
 
 dclass TTAvatarFriendsManager : AvatarFriendsManager {

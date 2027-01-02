@@ -265,6 +265,20 @@ class DistributedToonAI(DistributedPlayerAI.DistributedPlayerAI, DistributedSmoo
                         [self.doId, self.air.districtId],
                     )
                     self.air.send(dg)
+            else:
+                from otp.distributed.OTPDCHelpers import otpAiFormatUpdate
+                from otp.distributed.OtpDoGlobals import OTP_DO_ID_TOON_PRESENCE
+                tpDclass = self.air.dclassesByName.get('ToonPresence')
+                if tpDclass is not None:
+                    dg = otpAiFormatUpdate(
+                        tpDclass,
+                        'setAvatarDistrict',
+                        OTP_DO_ID_TOON_PRESENCE,
+                        OTP_DO_ID_TOON_PRESENCE,
+                        self.air.ourChannel,
+                        [self.doId, self.air.districtId],
+                    )
+                    self.air.send(dg)
             if os.path.exists('/ot/data/cog_takeover_messages.json'):
                 taskMgr.doMethodLater(8.0, self.__showTakeoverResult, self.uniqueName('takeoverResult'))
             self.sendUpdate('setDefaultShard', [self.air.districtId])

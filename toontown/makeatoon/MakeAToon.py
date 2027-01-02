@@ -675,7 +675,10 @@ class MakeAToon(StateData.StateData):
         self.ignore('last')
         self.__makeoverDialog(TTLocalizer.MakeoverWaiting, TTDialog.NoButtons, None)
         self.acceptOnce('makeoverResponse', self.__handleMakeoverResponse)
-        base.cr.astronLoginManager.sendRequestMakeover(self.makeoverAv.id, self.toon.style.makeNetString(), self.makeoverNewName)
+        if __astron__:
+            base.cr.astronLoginManager.sendRequestMakeover(self.makeoverAv.id, self.toon.style.makeNetString(), self.makeoverNewName)
+        else:
+            base.cr.toonPresence.up_requestMakeover(self.makeoverAv.id, self.toon.style.makeNetString(), self.makeoverNewName)
 
     def __handleMakeoverResponse(self, avId, result):
         if result == Makeover.OK:

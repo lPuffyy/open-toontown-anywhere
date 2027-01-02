@@ -121,7 +121,7 @@ class ToontownAIRepository(ToontownInternalRepository):
         self.district.setName(self.districtName)
         self.district.generateWithRequiredAndId(self.districtId, self.getGameDoId(), OTP_ZONE_ID_DISTRICTS)
 
-        # Notify AstronLoginManagerUD if this district AI disconnects/crashes.
+        # Notify AstronLoginManagerUD / ToonPresenceUD if this district AI disconnects/crashes.
         if __astron__:
             almDclass = self.dclassesByName['AstronLoginManager']
             districtDownDg = almDclass.aiFormatUpdate(
@@ -132,6 +132,19 @@ class ToontownAIRepository(ToontownInternalRepository):
                 [self.districtId],
             )
             self.addPostRemove(districtDownDg)
+        else:
+            from otp.distributed.OTPDCHelpers import otpAiFormatUpdate
+            tpDclass = self.dclassesByName.get('ToonPresence')
+            if tpDclass is not None:
+                districtDownDg = otpAiFormatUpdate(
+                    tpDclass,
+                    'handleDistrictDown',
+                    OTP_DO_ID_TOON_PRESENCE,
+                    OTP_DO_ID_TOON_PRESENCE,
+                    self.ourChannel,
+                    [self.districtId],
+                )
+                self.addPostRemove(districtDownDg)
 
         # Claim ownership of that district...
         self.notify.info('Declaring ownership...')

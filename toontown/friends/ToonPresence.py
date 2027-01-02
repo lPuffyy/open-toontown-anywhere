@@ -29,6 +29,12 @@ class ToonPresence(DistributedObjectGlobal):
     def up_requestPetDetails(self, petId):
         self.sendUpdate('requestPetDetails', [petId])
 
+    def up_requestMakeover(self, avId, dna, newName):
+        self.sendUpdate('requestMakeover', [avId, dna, newName])
+
+    def up_requestClientConfig(self):
+        self.sendUpdate('requestClientConfig', [])
+
     # ---- the group tracker (the Groups page of the sticker book, toontown/shtiker/GroupsPage.py)
     def up_groupPost(self, kind, maxSize, sub=0, friendsOnly=False, looking=0):
         from toontown.friends import ToonGroupsGlobals as G
@@ -188,6 +194,15 @@ class ToonPresence(DistributedObjectGlobal):
 
     def petDetailsResponse(self, petId, code, name, look):
         base.cr.handlePetDetailsResponse(petId, code, name, look)
+
+    def makeoverResponse(self, avId, result):
+        messenger.send('makeoverResponse', [avId, result])
+
+    def clientConfig(self, extraWords, typedWhispersEnabled):
+        self.cr.typedWhispersEnabled = bool(typedWhispersEnabled)
+        self.cr.extraWhitelistWords = list(extraWords or [])
+        if getattr(base, 'whiteList', None):
+            base.whiteList.addWords(self.cr.extraWhitelistWords)
 
     def friendOnline(self, friendId, online):
         if hasattr(base, 'localAvatar'):

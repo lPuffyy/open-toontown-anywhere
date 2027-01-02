@@ -5,8 +5,15 @@ import traceback
 
 from direct.directnotify import DirectNotifyGlobal
 from direct.distributed.DistributedObjectGlobalUD import DistributedObjectGlobalUD
+from direct.distributed.PyDatagram import PyDatagram
+from otp.distributed.OTPDCHelpers import otpAiFormatUpdate
 from toontown.chat.ChatFilter import POLICY
 from toontown.friends.ToonGroupsUD import ToonGroupsUDMixin
+from toontown.makeatoon import Makeover
+
+STATESERVER_OBJECT_DELETE_RAM = 2007
+CHANNEL_CLIENT_BROADCAST = 4014
+TOONTOWNCLIENT_FRIEND_OFFLINE = 3502
 
 
 class ToonPresenceUD(DistributedObjectGlobalUD, ToonGroupsUDMixin):
@@ -25,6 +32,12 @@ class ToonPresenceUD(DistributedObjectGlobalUD, ToonGroupsUDMixin):
         self.pendingRemovals = {}           # toAvId -> set of fromAvIds removed while toAvId was in disconnect grace period
         self.typedWhispersEnabled = simbase.config.GetBool('want-typed-private-whispers', False)
         self.detailsAsked = {}              # avId of a client -> when it last asked for a toon's details
+        self.gracePeriod = simbase.config.GetFloat('avatar-disconnect-grace-period', 60.0)
+        self.avatarSessionTokens = {}       # avId -> sessionToken
+        self.avatarAccounts = {}            # avId -> accountId
+        self.avId2districtId = {}           # avId -> districtId
+        self.disconnectedAvatars = {}       # avId -> {'accountId', 'taskName', 'timestamp'}
+        self.account2ghostedAv = {}         # accountId -> avId
         taskMgr.doMethodLater(self.STATUS_EVERY, self.__writeStatus, 'toonPresenceStatus')
         self.initGroups()                   # the group tracker (ToonGroupsUD.py)
 
@@ -237,9 +250,9 @@ class ToonPresenceUD(DistributedObjectGlobalUD, ToonGroupsUDMixin):
             # stale list cannot authorize delivery after a friendship is removed.
             if not (self.__friends(fromAvId, toAvId) and self.__friends(toAvId, fromAvId)):
                 return
-            login = self.air.astronLoginManager
+            login = self.air.astronLoginManager if self.air.astronLoginManager is not None else self
             # District presence can outlive a disconnected or unloaded Toon.
-            # Login owns the authenticated avatar sessions and puppet channels.
+            # Login (or ToonPresence under OtpGo) owns the authenticated avatar sessions.
             if (login.avatarAccounts.get(fromAvId) != self.air.getAccountIdFromSender()
                     or fromAvId not in login.avatarSessionTokens or toAvId not in login.avatarSessionTokens
                     or fromAvId in login.disconnectedAvatars or toAvId in login.disconnectedAvatars):
@@ -349,3 +362,226 @@ class ToonPresenceUD(DistributedObjectGlobalUD, ToonGroupsUDMixin):
         fromAvId = self.air.getAvatarIdFromSender()
         if self.__friends(fromAvId, toAvId):
             self.sendUpdateToAvatarId(toAvId, 'teleportGiveupFrom', [fromAvId])
+
+    # ---- client configuration (typed whispers + moderator-added whitelist words) for OtpGo
+    def requestClientConfig(self):
+        extraWords = []
+        try:
+            with open('/ot/data/mod/whitelist_add.txt', encoding='utf-8') as f:
+                extraWords = [w for w in f.read().split('\n') if w][:1000]
+        except OSError:
+            pass
+        avId = self.air.getAvatarIdFromSender()
+        accountId = self.air.getAccountIdFromSender()
+        args = [extraWords, int(bool(self.typedWhispersEnabled))]
+        if avId:
+            self.sendUpdateToAvatarId(avId, 'clientConfig', args)
+        elif accountId:
+            self.sendUpdateToAccountId(accountId, 'clientConfig', args)
+
+    # ---- makeover (replaces AstronLoginManager.requestMakeover under OtpGo)
+    def requestMakeover(self, avId, dna, newName):
+        accountId = self.air.getAccountIdFromSender()
+        if not accountId:
+            return
+
+        def answer(result):
+            self.sendUpdateToAccountId(accountId, 'makeoverResponse', [avId, result])
+
+        accountDclass = self.air.dclassesByName.get('Account') or self.air.dclassesByName.get('AccountUD')
+        if not avId or accountDclass is None:
+            answer(Makeover.FAILED)
+            return
+
+        def onAccount(dclass, fields):
+            if dclass is None or not fields or 'ACCOUNT_AV_SET' not in fields:
+                answer(Makeover.FAILED)
+                return
+            avList = list(fields['ACCOUNT_AV_SET'][0])
+            if avId not in avList:
+                self.notify.warning('account %s tried to make over avatar %s not in its list' % (accountId, avId))
+                channel = self.GetAccountConnectionChannel(accountId)
+                self.air.eject(channel, 152, 'Tried to make over an avatar not in the account!')
+                return
+            self.air.dbInterface.queryObject(self.air.dbId, avId, onAvatar)
+
+        def onAvatar(dclass, fields):
+            toonDclass = self.air.dclassesByName['DistributedToonUD']
+            if dclass != toonDclass or not fields:
+                answer(Makeover.FAILED)
+                return
+            try:
+                oldDna = fields['setDNAString'][0]
+                problem = Makeover.problem(oldDna, dna)
+                if problem:
+                    self.notify.warning('makeover of %s refused: %s' % (avId, problem))
+                    answer(Makeover.NOT_ALLOWED)
+                    return
+
+                cost = Makeover.cost()
+                money = fields.get('setMoney', (0,))[0]
+                bank = fields.get('setBankMoney', (0,))[0]
+                if money + bank < cost:
+                    answer(Makeover.NOT_ENOUGH_BEANS)
+                    return
+
+                fromJar = min(money, cost)
+                newFields = {
+                    'setDNAString': (dna,),
+                    'setMoney': (money - fromJar,),
+                    'setBankMoney': (bank - (cost - fromJar),),
+                }
+                oldFields = {
+                    'setDNAString': (oldDna,),
+                    'setMoney': (money,),
+                    'setBankMoney': (bank,),
+                }
+                oldTops = fields.get('setClothesTopsList', ([],))[0]
+                oldBottoms = fields.get('setClothesBottomsList', ([],))[0]
+                tops, bottoms = Makeover.preserveClothes(oldDna, dna, oldTops, oldBottoms)
+                for field, before, after in (
+                    ('setClothesTopsList', oldTops, tops),
+                    ('setClothesBottomsList', oldBottoms, bottoms),
+                ):
+                    if list(before) != after:
+                        newFields[field] = (after,)
+                        oldFields[field] = (before,)
+                if newName:
+                    newFields['WishNameState'] = ('OPEN',)
+                    newFields['WishName'] = ('',)
+                    oldFields['WishNameState'] = (fields['WishNameState'][0],)
+                    oldFields['WishName'] = (fields['WishName'][0],)
+
+                def onUpdated(updatedFields):
+                    if updatedFields:
+                        answer(Makeover.FAILED)
+                        return
+                    self.air.writeServerEvent('makeover', avId, accountId, '%d|%d' % (cost, newName))
+                    answer(Makeover.OK)
+
+                self.air.dbInterface.updateObject(
+                    self.air.dbId, avId, toonDclass, newFields, oldFields, onUpdated
+                )
+            except Exception:
+                self.notify.warning('makeover of %s failed: %s' % (avId, traceback.format_exc()))
+                answer(Makeover.FAILED)
+
+        self.air.dbInterface.queryObject(
+            self.air.dbId, accountId, onAccount, dclass=accountDclass, fieldNames=('ACCOUNT_AV_SET',)
+        )
+
+    # ---- mobile reconnect / ghosted-avatar grace & district-down cleanup (OtpGo)
+    def sendAvatarDisconnectedState(self, avId, disconnected):
+        avDclass = self.air.dclassesByName['DistributedToonUD']
+        dg = otpAiFormatUpdate(avDclass, 'setDisconnectedState', avId, avId, self.air.ourChannel, [disconnected])
+        self.air.send(dg)
+
+    def sendAvatarGraceTimedOut(self, avId):
+        avDclass = self.air.dclassesByName['DistributedToonUD']
+        dg = otpAiFormatUpdate(avDclass, 'setGraceTimedOut', avId, avId, self.air.ourChannel, [1])
+        self.air.send(dg)
+
+    def cancelGhostedAvatar(self, avId):
+        info = self.disconnectedAvatars.pop(avId, None)
+        if not info:
+            return False
+        taskMgr.remove(info['taskName'])
+        accountId = info['accountId']
+        if self.account2ghostedAv.get(accountId) == avId:
+            del self.account2ghostedAv[accountId]
+        return True
+
+    def registerAvatarSession(self, accountId, avId, sessionToken):
+        if not accountId or not avId or not sessionToken:
+            return
+        wasGhosted = False
+        info = self.disconnectedAvatars.get(avId)
+        if info and info['accountId'] == accountId:
+            wasGhosted = self.cancelGhostedAvatar(avId)
+        self.avatarSessionTokens[avId] = sessionToken
+        self.avatarAccounts[avId] = accountId
+        if wasGhosted:
+            self.notify.info('Avatar %s (account %s) reconnected within grace period' % (avId, accountId))
+            self.sendAvatarDisconnectedState(avId, 0)
+
+    def handleAvatarCleanDisconnect(self, accountId, avId):
+        if not avId:
+            return
+        if self.avatarAccounts.get(avId) not in (None, accountId):
+            return
+        self.cancelGhostedAvatar(avId)
+        self.avatarSessionTokens.pop(avId, None)
+        self.avatarAccounts.pop(avId, None)
+        self.avId2districtId.pop(avId, None)
+
+    def handleAvatarConnectionLost(self, accountId, avId, sessionToken):
+        if self.avatarSessionTokens.get(avId) != sessionToken:
+            return
+        if avId in self.disconnectedAvatars:
+            return
+        taskName = 'avatar-grace-timeout-%d' % avId
+        self.disconnectedAvatars[avId] = {
+            'accountId': accountId,
+            'taskName': taskName,
+            'timestamp': time.time(),
+        }
+        self.account2ghostedAv[accountId] = avId
+        self.air.setOwner(avId, 0)
+        self.sendAvatarDisconnectedState(avId, 1)
+        taskMgr.doMethodLater(self.gracePeriod, self._handleGraceTimeout, taskName, extraArgs=[avId], appendTask=True)
+
+    def _handleGraceTimeout(self, avId, task):
+        self.finalizeGhostedAvatar(avId, graceTimedOut=True)
+        return task.done
+
+    def finalizeGhostedAvatar(self, avId, graceTimedOut=False):
+        info = self.disconnectedAvatars.pop(avId, None)
+        if not info:
+            return
+        taskMgr.remove(info['taskName'])
+        accountId = info['accountId']
+        if self.account2ghostedAv.get(accountId) == avId:
+            del self.account2ghostedAv[accountId]
+        self.unloadAvatarFromServer(accountId, avId, graceTimedOut=graceTimedOut)
+
+    def unloadAvatarFromServer(self, accountId, avId, graceTimedOut=False):
+        self.avatarSessionTokens.pop(avId, None)
+        self.avatarAccounts.pop(avId, None)
+        self.avId2districtId.pop(avId, None)
+        if graceTimedOut:
+            self.sendAvatarGraceTimedOut(avId)
+        channel = self.GetAccountConnectionChannel(accountId)
+        cleanupDg = PyDatagram()
+        cleanupDg.addServerHeader(avId, channel, STATESERVER_OBJECT_DELETE_RAM)
+        cleanupDg.addUint32(avId)
+        self.air.send(cleanupDg)
+        offlineDg = PyDatagram()
+        offlineDg.addServerHeader(CHANNEL_CLIENT_BROADCAST, channel, TOONTOWNCLIENT_FRIEND_OFFLINE)
+        offlineDg.addUint32(avId)
+        self.air.send(offlineDg)
+
+    def setAvatarDistrict(self, avId, districtId):
+        self.avId2districtId[avId] = districtId
+
+    def handleDistrictDown(self, districtId):
+        self.notify.warning('District %s went down; cleaning up active avatars and disconnecting clients.' % districtId)
+        affectedAvIds = [
+            avId for avId in (
+                set(self.avId2districtId.keys())
+                | set(self.avatarSessionTokens.keys())
+                | set(self.disconnectedAvatars.keys())
+            )
+            if self.avId2districtId.get(avId) == districtId
+        ]
+        for avId in affectedAvIds:
+            self.cancelGhostedAvatar(avId)
+            self.avatarSessionTokens.pop(avId, None)
+            self.avId2districtId.pop(avId, None)
+            accountId = self.avatarAccounts.pop(avId, None)
+            channel = self.GetAccountConnectionChannel(accountId) if accountId else self.air.ourChannel
+            cleanupDg = PyDatagram()
+            cleanupDg.addServerHeader(avId, channel, STATESERVER_OBJECT_DELETE_RAM)
+            cleanupDg.addUint32(avId)
+            self.air.send(cleanupDg)
+            if accountId:
+                self.air.eject(channel, 153, 'The district you were playing on has been reset.')

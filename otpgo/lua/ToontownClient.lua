@@ -56,6 +56,28 @@ end
 local AUTH_VERIFY_URL = os.getenv("TTA_AUTH_VERIFY_URL") or ""
 local DEFAULT_ACCESS_LEVEL = os.getenv("TTA_DEFAULT_ACCESS_LEVEL") or (AUTH_VERIFY_URL ~= "" and "NO_ACCESS" or "SYSTEM_ADMIN")
 
+local ACCESS_LEVEL_MAP = {
+    RESTRICTED = -100,
+    NO_ACCESS = 0,
+    MODERATOR = 100,
+    DEVELOPER = 200,
+    ADMIN = 300,
+    SYSTEM_ADMIN = 400,
+}
+
+local function getDefaultGMForAccessLevel(level)
+    if level >= 300 then
+        return 1
+    elseif level >= 200 then
+        return 2
+    elseif level >= 100 then
+        return 3
+    end
+    return 0
+end
+
+local NEXT_SESSION_TOKEN = 1
+
 WHITELIST = {}
 function readWhitelist()
     local io = require("io")
@@ -139,6 +161,9 @@ function receiveDatagram(client, dgi)
     if msgType == CLIENT_HEARTBEAT then
         client:handleHeartbeat()
     elseif msgType == CLIENT_DISCONNECT then
+        if client:authenticated() and client:userTable().avatarId ~= nil then
+            clearAvatar(client)
+        end
         client:handleDisconnect()
     elseif msgType == CLIENT_LOGIN_TOONTOWN then
         handleLoginToontown(client, dgi)
@@ -252,13 +277,23 @@ function handleLoginToontown(client, dgi)
                 return
             end
 
-            -- Update LAST_LOGIN
+            -- Update LAST_LOGIN (and sync authoritative ACCESS_LEVEL when auth verify is enabled)
             fields.LAST_LOGIN = os.date("%a %b %d %H:%M:%S %Y")
-            client:setDatabaseValues(accountId, "Account", {
+            local updates = {
                 LAST_LOGIN = fields.LAST_LOGIN,
-            })
+            }
+            local overrideAccess = nil
+            if AUTH_VERIFY_URL ~= "" then
+                overrideAccess = accessLevel
+                local dbAccess = type(fields.ACCESS_LEVEL) == "table" and fields.ACCESS_LEVEL[1] or fields.ACCESS_LEVEL
+                if dbAccess ~= accessLevel then
+                    updates.ACCESS_LEVEL = accessLevel
+                    fields.ACCESS_LEVEL = accessLevel
+                end
+            end
+            client:setDatabaseValues(accountId, "Account", updates)
 
-            loginAccount(client, fields, accountId, accountName, openChat, isPaid, dislId, linkedToParent, speedChatPlus)
+            loginAccount(client, fields, accountId, accountName, openChat, isPaid, dislId, linkedToParent, speedChatPlus, overrideAccess)
         end)
     else
         -- Create a new account object
@@ -284,12 +319,12 @@ function handleLoginToontown(client, dgi)
 
             client:writeServerEvent("account-created", "ToontownClient", string.format("%d", accountId))
 
-            loginAccount(client, account, accountId, accountName, openChat, isPaid, dislId, linkedToParent, speedChatPlus)
+            loginAccount(client, account, accountId, accountName, openChat, isPaid, dislId, linkedToParent, speedChatPlus, accessLevel)
         end)
     end
 end
 
-function loginAccount(client, account, accountId, playToken, openChat, isPaid, dislId, linkedToParent, speedChatPlus)
+function loginAccount(client, account, accountId, playToken, openChat, isPaid, dislId, linkedToParent, speedChatPlus, accessLevelOverride)
     -- Eject other client if already logged in.
     local ejectDg = datagram:new()
     client:addServerHeaderWithAccountId(ejectDg, accountId, CLIENTAGENT_EJECT)
@@ -305,6 +340,23 @@ function loginAccount(client, account, accountId, playToken, openChat, isPaid, d
 
     client:authenticated(true)
 
+    local rawAccess = accessLevelOverride
+    if rawAccess == nil or rawAccess == "" then
+        if type(account.ACCESS_LEVEL) == "table" then
+            rawAccess = account.ACCESS_LEVEL[1]
+        else
+            rawAccess = account.ACCESS_LEVEL
+        end
+    end
+    if type(rawAccess) ~= "string" or rawAccess == "" then
+        rawAccess = DEFAULT_ACCESS_LEVEL
+    end
+    local accessLevelInt = ACCESS_LEVEL_MAP[rawAccess]
+    if accessLevelInt == nil then
+        accessLevelInt = 0
+    end
+    local defaultGM = getDefaultGMForAccessLevel(accessLevelInt)
+
     -- Store the account id and avatar list into our client's user table:
     local userTable = client:userTable()
     userTable.accountId = accountId
@@ -313,6 +365,9 @@ function loginAccount(client, account, accountId, playToken, openChat, isPaid, d
     userTable.isPaid = isPaid
     userTable.speedChatPlus = speedChatPlus
     userTable.openChat = openChat
+    userTable.accessLevel = rawAccess
+    userTable.accessLevelInt = accessLevelInt
+    userTable.defaultGM = defaultGM
     client:userTable(userTable)
 
     -- Log the event
@@ -757,7 +812,14 @@ function handleSetAvatar(client, dgi)
         return
     end
 
+    local sessionToken = NEXT_SESSION_TOKEN
+    NEXT_SESSION_TOKEN = NEXT_SESSION_TOKEN + 1
+    if NEXT_SESSION_TOKEN > 0xFFFFFFFF then
+        NEXT_SESSION_TOKEN = 1
+    end
+
     userTable.avatarId = avatarId
+    userTable.sessionToken = sessionToken
     userTable.friendQueue = {}
     client:userTable(userTable)
 
@@ -768,8 +830,17 @@ function handleSetAvatar(client, dgi)
         setAccess = 2
     end
 
+    -- Register avatar session with ToonPresenceUD (cancels any ghost grace timer on reconnect).
+    local sessionDg = datagram:new()
+    client:addServerHeader(sessionDg, OTP_DO_ID_TOON_PRESENCE, STATESERVER_OBJECT_UPDATE_FIELD)
+    sessionDg:addUint32(OTP_DO_ID_TOON_PRESENCE)
+    client:packFieldToDatagram(sessionDg, "ToonPresence", "registerAvatarSession", {accountId, avatarId, sessionToken}, true)
+    client:routeDatagram(sessionDg)
+
     client:sendActivateObject(avatarId, "DistributedToon", {
         setAccess = {setAccess},
+        setAccessLevel = {math.max(0, userTable.accessLevelInt or 0)},
+        setGM = {userTable.defaultGM or 0},
     })
 
     client:objectSetOwner(avatarId, true)
@@ -784,10 +855,11 @@ function handleSetAvatar(client, dgi)
     dg:addBool(userTable.speedChatPlus)
     client:routeDatagram(dg)
 
-    -- Set post removes in case we go offline.
+    -- Set post remove to enter ghosted reconnect grace period on unexpected socket drop.
     dg = datagram:new()
-    client:addServerHeader(dg, CHANNEL_CLIENT_BROADCAST, TOONTOWNCLIENT_FRIEND_OFFLINE)
-    dg:addUint32(avatarId)
+    client:addServerHeader(dg, OTP_DO_ID_TOON_PRESENCE, STATESERVER_OBJECT_UPDATE_FIELD)
+    dg:addUint32(OTP_DO_ID_TOON_PRESENCE)
+    client:packFieldToDatagram(dg, "ToonPresence", "handleAvatarConnectionLost", {accountId, avatarId, sessionToken}, true)
     client:addPostRemove(dg)
 
     -- Let the UberDOG know about our avatar usage (going offline).
@@ -868,7 +940,13 @@ function clearAvatar(client)
         return
     end
 
-    client:removeSessionObject(userTable.avatarId)
+    -- Notify ToonPresenceUD so it cleans up session tracking before deleting the toon.
+    local cleanDg = datagram:new()
+    client:addServerHeader(cleanDg, OTP_DO_ID_TOON_PRESENCE, STATESERVER_OBJECT_UPDATE_FIELD)
+    cleanDg:addUint32(OTP_DO_ID_TOON_PRESENCE)
+    client:packFieldToDatagram(cleanDg, "ToonPresence", "handleAvatarCleanDisconnect", {userTable.accountId, userTable.avatarId}, true)
+    client:routeDatagram(cleanDg)
+
     client:unsubscribePuppetChannel(userTable.avatarId, 1)
 
     dg = datagram:new()
@@ -891,6 +969,7 @@ function clearAvatar(client)
     avatarSpeedChatPlusStates[userTable.avatarId] = nil
 
     userTable.avatarId = nil
+    userTable.sessionToken = nil
     userTable.friendsList = nil
     client:userTable(userTable)
 
@@ -907,7 +986,6 @@ function handleAddOwnership(client, doId, parent, zone, dc, dgi)
         return
     end
 
-    client:addSessionObject(doId)
     client:subscribePuppetChannel(avatarId, 1)
 
     -- Store name for SpeedChat Plus
