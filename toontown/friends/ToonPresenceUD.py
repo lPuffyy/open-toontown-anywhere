@@ -32,7 +32,7 @@ class ToonPresenceUD(DistributedObjectGlobalUD, ToonGroupsUDMixin):
         self.pendingRemovals = {}           # toAvId -> set of fromAvIds removed while toAvId was in disconnect grace period
         self.typedWhispersEnabled = simbase.config.GetBool('want-typed-private-whispers', False)
         self.detailsAsked = {}              # avId of a client -> when it last asked for a toon's details
-        self.gracePeriod = simbase.config.GetFloat('avatar-disconnect-grace-period', 60.0)
+        self.gracePeriod = simbase.config.GetFloat('disconnect-grace-period', 900.0)
         self.avatarSessionTokens = {}       # avId -> sessionToken
         self.avatarAccounts = {}            # avId -> accountId
         self.avId2districtId = {}           # avId -> districtId
