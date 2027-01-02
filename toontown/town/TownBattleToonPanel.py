@@ -20,6 +20,32 @@ class TownBattleToonPanel(DirectFrame):
         self.avatar = None
         self.sosText = DirectLabel(parent=self, relief=None, pos=(0.1, 0, 0.015), text=TTLocalizer.TownBattleToonSOS, text_scale=0.06)
         self.sosText.hide()
+        self.sosHead = None
+        self.sosNpcId = None
+        self.sosHitFrame = DirectFrame(
+            parent=self,
+            relief=None,
+            state=DGG.NORMAL,
+            frameSize=(-0.09, 0.09, -0.09, 0.09),
+            pos=(0.1, 0, 0.03),
+        )
+        self.sosHitFrame.bind(DGG.ENTER, self.__showSosTooltip)
+        self.sosHitFrame.bind(DGG.EXIT, self.__hideSosTooltip)
+        self.sosHitFrame.hide()
+        self.sosTooltip = DirectLabel(
+            parent=aspect2d,
+            relief=None,
+            geom=DGG.getDefaultDialogGeom(),
+            geom_color=ToontownGlobals.GlobalDialogColor,
+            text='',
+            text_fg=(0.05, 0.14, 0.4, 1),
+            text_scale=0.042,
+            text_wordwrap=16,
+            text_align=TextNode.ACenter,
+            textMayChange=1,
+        )
+        self.sosTooltip.setBin('gui-popup', 50)
+        self.sosTooltip.hide()
         self.fireText = DirectLabel(parent=self, relief=None, pos=(0.1, 0, 0.015), text=TTLocalizer.TownBattleToonFire, text_scale=0.06)
         self.fireText.hide()
         self.undecidedText = DirectLabel(parent=self, relief=None, pos=(0.1, 0, 0.015), text=TTLocalizer.TownBattleUndecided, text_scale=0.1)
@@ -71,6 +97,7 @@ class TownBattleToonPanel(DirectFrame):
             self.laffMeter.start()
 
     def hide(self):
+        self.__hideSosTooltip()
         DirectFrame.hide(self)
         if self.laffMeter:
             self.laffMeter.stop()
@@ -89,6 +116,8 @@ class TownBattleToonPanel(DirectFrame):
          localNum))
         self.undecidedText.hide()
         self.sosText.hide()
+        self.__hideSosTooltip()
+        self.__clearSosHead()
         self.fireText.hide()
         self.gagNode.hide()
         self.whichText.hide()
@@ -104,6 +133,8 @@ class TownBattleToonPanel(DirectFrame):
             self.fireText.show()
             self.whichText.show()
             self.whichText['text'] = self.determineWhichText(numTargets, targetIndex, localNum, index)
+        elif track == BattleBase.NPCSOS and self.__showSosHead(targetIndex):
+            pass
         elif track == BattleBase.SOS or track == BattleBase.NPCSOS or track == BattleBase.PETSOS:
             self.sosText.show()
         elif track >= MIN_TRACK_INDEX and track <= MAX_TRACK_INDEX:
@@ -144,8 +175,97 @@ class TownBattleToonPanel(DirectFrame):
 
         return returnStr
 
+    def __clearSosHead(self):
+        self.sosNpcId = None
+        if getattr(self, 'sosHitFrame', None) is not None:
+            self.sosHitFrame.hide()
+        if getattr(self, 'sosHead', None) is not None:
+            self.sosHead.detachNode()
+            self.sosHead.delete()
+            self.sosHead = None
+
+    def __showSosHead(self, npcId):
+        from toontown.toon import NPCToons, ToonDNA, ToonHead
+        if not npcId or npcId not in NPCToons.NPCToonDict:
+            return False
+        npcInfo = NPCToons.NPCToonDict[npcId]
+        dnaList = npcInfo[2]
+        gender = npcInfo[3]
+        if dnaList == 'r':
+            dnaList = NPCToons.getRandomDNA(npcId, gender)
+        dna = ToonDNA.ToonDNA()
+        dna.newToonFromProperties(*dnaList)
+        head = ToonHead.ToonHead()
+        head.setupHead(dna, forGui=1)
+        p1 = Point3()
+        p2 = Point3()
+        head.calcTightBounds(p1, p2)
+        t = p1[0]
+        p1.setX(-p2[0])
+        p2.setX(-t)
+        d = p2 - p1
+        biggest = max(d[0], d[2], 0.001)
+        s = 0.14 / biggest
+        mid = (p1 + d / 2.0) * s
+        geomXform = hidden.attachNewNode('geomXform')
+        for child in head.getChildren():
+            child.reparentTo(geomXform)
+        geomXform.setPosHprScale(-mid[0], -mid[1] + 1, -mid[2], 180, 0, 0, s, s, s)
+        geomXform.reparentTo(head)
+        head.reparentTo(self)
+        head.setPos(0.1, 0, 0.03)
+        self.sosHead = head
+        self.sosNpcId = npcId
+        self.sosHitFrame.show()
+        return True
+
+    def __showSosTooltip(self, event = None):
+        if getattr(self, 'sosTooltip', None) is None or not self.sosNpcId:
+            return
+        from toontown.toon.NPCFriendPanel import getSOSEffectDescription
+        name = TTLocalizer.NPCToonNames.get(self.sosNpcId, '')
+        desc = getSOSEffectDescription(self.sosNpcId)
+        text = '\n'.join(part for part in (name, desc) if part)
+        if not text:
+            return
+        self.sosTooltip['text'] = text
+        self.sosTooltip.resetFrameSize()
+        width = 0.4
+        height = 0.1
+        centerZ = 0.0
+        try:
+            text0 = self.sosTooltip.component('text0')
+            p1, p2 = text0.getTightBounds()
+            width = max(0.1, p2.getX() - p1.getX())
+            height = max(0.05, p2.getZ() - p1.getZ())
+            centerZ = (p1.getZ() + p2.getZ()) / 2.0
+        except Exception:
+            pass
+        padW = 0.08
+        padH = 0.05
+        self.sosTooltip['geom_scale'] = (width + padW, 1.0, height + padH)
+        self.sosTooltip['geom_pos'] = (0, 0, centerZ)
+        pos = self.getPos(aspect2d)
+        targetZ = pos.getZ() - 0.16 - height * 0.5
+        halfW = (width + padW) * 0.5
+        targetX = max(-0.95 + halfW, min(0.95 - halfW, pos.getX() + 0.08))
+        self.sosTooltip.setPos(targetX, 0, targetZ)
+        self.sosTooltip.show()
+
+    def __hideSosTooltip(self, event = None):
+        if getattr(self, 'sosTooltip', None) is not None:
+            self.sosTooltip.hide()
+
     def cleanup(self):
         self.ignoreAll()
+        self.__hideSosTooltip()
+        self.__clearSosHead()
+        if getattr(self, 'sosHitFrame', None) is not None:
+            self.sosHitFrame.destroy()
+            self.sosHitFrame = None
+        if getattr(self, 'sosTooltip', None) is not None:
+            self.sosTooltip.destroy()
+            self.sosTooltip = None
         self.cleanupLaffMeter()
         if self.hasGag:
             self.gag.removeNode()

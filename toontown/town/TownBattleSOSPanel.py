@@ -122,6 +122,8 @@ class TownBattleSOSPanel(DirectFrame, StateData.StateData):
         if self.isEntered == 0:
             return None
         self.isEntered = 0
+        if hasattr(self, 'NPCFriendPanel') and self.NPCFriendPanel:
+            self.NPCFriendPanel.hideCardTooltip(force=True)
         self.hide()
         self.ignore('friendOnline')
         self.ignore('friendOffline')
