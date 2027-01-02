@@ -7,27 +7,27 @@ AI.BroadcastPeriod = 0.3
 AI.SafezoneId2DeathDamage = {2000: 1,
  1000: 2,
  5000: 3,
- 4000: 6,
- 3000: 12,
- 9000: 16}
+ 4000: 5,
+ 3000: 8,
+ 9000: 12}
 AI.SafezoneId2WhirlwindDamage = {2000: 1,
  1000: 2,
  5000: 3,
- 4000: 6,
- 3000: 12,
- 9000: 16}
+ 4000: 5,
+ 3000: 8,
+ 9000: 12}
 AI.SafezoneId2LegalEagleDamage = {2000: 2,
  1000: 3,
  5000: 6,
- 4000: 12,
- 3000: 24,
- 9000: 32}
+ 4000: 10,
+ 3000: 16,
+ 9000: 24}
 AI.SafezoneId2MinionDamage = {2000: 1,
  1000: 2,
  5000: 3,
- 4000: 6,
- 3000: 12,
- 9000: 16}
+ 4000: 5,
+ 3000: 8,
+ 9000: 12}
 Camera = VariableContainer()
 Camera.Angle = 12.5
 Camera.Distance = 20
